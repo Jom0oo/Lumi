@@ -22,9 +22,11 @@ partial class Lumi : Window {
  [DllImport("kernel32.dll")] static extern bool GetSystemTimes(out long idle,out long kernel,out long user);
  [DllImport("kernel32.dll")] static extern bool GlobalMemoryStatusEx([In,Out] long[] data);
  long i,k,u;
- static Brush B(string s){return (Brush)new BrushConverter().ConvertFromString(s);}
+ static readonly Dictionary<string,Brush> brushes=new Dictionary<string,Brush>();
+ static Brush B(string s){
+ Brush b;if(!brushes.TryGetValue(s,out b)){b=(Brush)new BrushConverter().ConvertFromString(s);b.Freeze();brushes[s]=b;}return b;}
  static TextBlock T(string s,double size,string color="#FAFAFA"){
- return new TextBlock{Effect=new System.Windows.Media.Effects.DropShadowEffect{BlurRadius=4,ShadowDepth=1,Opacity=.48},Text=s,FontSize=size,Foreground=B(color),VerticalAlignment=VerticalAlignment.Center,TextTrimming=TextTrimming.CharacterEllipsis};}
+ return new TextBlock{Text=s,FontSize=size,Foreground=B(color),VerticalAlignment=VerticalAlignment.Center,TextTrimming=TextTrimming.CharacterEllipsis};}
  static StackPanel Row(){return new StackPanel{Orientation=Orientation.Horizontal};}
  static void Put(Panel p,UIElement e,double x,double y){Canvas.SetLeft(e,x);Canvas.SetTop(e,y);p.Children.Add(e);}
  static Border Glass(UIElement child,double w,double h){
@@ -54,10 +56,11 @@ partial class Lumi : Window {
  ImageSource IconFor(string path){
  if(path==null)return null;
  if(icons.ContainsKey(path))return icons[path];
+ if(icons.Count>=64)icons.Clear();
  IntPtr h=IntPtr.Zero;
- try{Guid id=typeof(Factory).GUID;Factory f;SHCreateItemFromParsingName(path.StartsWith("ms-settings:")?Path.Combine(Environment.SystemDirectory,"SystemSettingsAdminFlows.exe"):path,IntPtr.Zero,ref id,out f);
- f.GetImage((64L<<32)+64,4,out h);icons[path]=Imaging.CreateBitmapSourceFromHBitmap(h,IntPtr.Zero,Int32Rect.Empty,BitmapSizeOptions.FromEmptyOptions());Marshal.ReleaseComObject(f);}
- catch{icons[path]=null;}finally{if(h!=IntPtr.Zero)DeleteObject(h);}return icons[path];}
+ Factory f=null;try{Guid id=typeof(Factory).GUID;SHCreateItemFromParsingName(path.StartsWith("ms-settings:")?Path.Combine(Environment.SystemDirectory,"SystemSettingsAdminFlows.exe"):path,IntPtr.Zero,ref id,out f);
+ f.GetImage((64L<<32)+64,4,out h);icons[path]=Imaging.CreateBitmapSourceFromHBitmap(h,IntPtr.Zero,Int32Rect.Empty,BitmapSizeOptions.FromEmptyOptions());icons[path].Freeze();}
+ catch{icons[path]=null;}finally{if(h!=IntPtr.Zero)DeleteObject(h);if(f!=null)Marshal.ReleaseComObject(f);}return icons[path];}
  Border Tile(string name,string path,bool small){
  var b=Button("",small?79:598,()=>Launch(path),name);b.Height=small?70:44;b.Background=Brushes.Transparent;b.BorderBrush=Brushes.Transparent;b.MouseLeave+=(s,e)=>b.Background=Brushes.Transparent;
  var p=Row();if(small)p.Orientation=Orientation.Vertical;p.VerticalAlignment=VerticalAlignment.Center;
@@ -70,7 +73,7 @@ partial class Lumi : Window {
  var cm=new ContextMenu();var mi=new MenuItem{Header=small?"Aus Leiste entfernen":"Zur Leiste hinzufügen"};
  mi.Click+=(s,e)=>{if(small)Unpin(path);else Pin(name,path);};cm.Items.Add(mi);b.ContextMenu=cm;return b;}
  TextBlock battery=T("Akku nicht verfügbar",14,"#DDDDDD");
- bool busy;
+ bool busy;readonly Stopwatch phoneAge=new Stopwatch();
  TextBlock song=T("Spotify",15),artist=T("Keine Wiedergabe",13,"#E2E2E2");
  bool reading;string coverKey;Border island;
  GlobalSystemMediaTransportControlsSessionManager manager;
@@ -92,13 +95,15 @@ partial class Lumi : Window {
  if(key!=coverKey){
  cover.Source=IconFor(Get("Spotify"));
  if(meta.Thumbnail!=null){
- var ras=await ReadOp(meta.Thumbnail.OpenReadAsync());
+ using(var ras=await ReadOp(meta.Thumbnail.OpenReadAsync())){
+ if(ras.Size>0&&ras.Size<=8388608){
  uint size=(uint)ras.Size;
- var reader=new Windows.Storage.Streams.DataReader(ras.GetInputStreamAt(0));
+ using(var reader=new Windows.Storage.Streams.DataReader(ras.GetInputStreamAt(0))){
  await ReadOp<uint>(reader.LoadAsync(size));
  var bytes=new byte[size];reader.ReadBytes(bytes);
- var img=new BitmapImage();img.BeginInit();img.CacheOption=BitmapCacheOption.OnLoad;img.StreamSource=new MemoryStream(bytes);img.EndInit();
- cover.Source=img;coverKey=key;}}
+ using(var stream=new MemoryStream(bytes)){
+ var img=new BitmapImage();img.BeginInit();img.DecodePixelWidth=96;img.CacheOption=BitmapCacheOption.OnLoad;img.StreamSource=stream;img.EndInit();img.Freeze();cover.Source=img;
+ }}}}}coverKey=key;}
  }else{song.Text="Keine Wiedergabe";artist.Text="Play öffnet Spotify";cover.Source=IconFor(Get("Spotify"));coverKey=null;}
  }catch(Exception e){manager=null;session=null;artist.Text="Medien nicht lesbar";Log(e);}
  finally{reading=false;}
@@ -118,10 +123,29 @@ partial class Lumi : Window {
  void SetChannelLevel();void SetChannelScalar();void GetChannelLevel();void GetChannelScalar();
  void SetMute([MarshalAs(UnmanagedType.Bool)]bool mute,ref Guid context);}
  Slider volume=new Slider{Minimum=0,Maximum=100,Width=126,IsMoveToPointEnabled=true,ToolTip="Lautstärke am PC"};bool syncing;
- static IVolume Endpoint(){IDevice device;((IDeviceEnumerator)new DeviceEnumerator()).GetDefaultAudioEndpoint(0,1,out device);
- Guid id=typeof(IVolume).GUID;object result;device.Activate(ref id,23,IntPtr.Zero,out result);return (IVolume)result;}
- void SetVolume(){if(syncing)return;try{var v=Endpoint();var none=Guid.Empty;v.SetScalar((float)(volume.Value/100),ref none);if(volume.Value>0)v.SetMute(false,ref none);}catch(Exception e){Log(e);}}
- void ReadVolume(){syncing=true;try{float level;Endpoint().GetScalar(out level);volume.Value=level*100;}catch(Exception e){Log(e);}finally{syncing=false;}}
+ static float AudioLevel(float? write){
+ var devices=(IDeviceEnumerator)new DeviceEnumerator();
+ IDevice device=null;object raw=null;
+ try{
+ devices.GetDefaultAudioEndpoint(0,1,out device);
+ Guid id=typeof(IVolume).GUID;device.Activate(ref id,23,IntPtr.Zero,out raw);
+ var endpoint=(IVolume)raw;
+ if(write.HasValue){var context=Guid.Empty;endpoint.SetScalar(write.Value,ref context);
+ if(write.Value>0)endpoint.SetMute(false,ref context);return write.Value;}
+ float level;endpoint.GetScalar(out level);return level;
+ }finally{
+ if(raw!=null)Marshal.ReleaseComObject(raw);
+ if(device!=null)Marshal.ReleaseComObject(device);
+ Marshal.ReleaseComObject(devices);}
+ }
+ int volumeVersion;bool fetchingVolume;
+ void SetVolume(){if(syncing)return;volumeVersion++;
+ try{AudioLevel((float)(volume.Value/100));}catch(Exception e){Log(e);}}
+ async void ReadVolume(){
+ if(fetchingVolume)return;fetchingVolume=true;int version=volumeVersion;
+ try{var level=await System.Threading.Tasks.Task.Run(()=>AudioLevel(null));
+ if(version!=volumeVersion)return;syncing=true;volume.Value=level*100;
+ }catch(Exception e){Log(e);}finally{syncing=false;fetchingVolume=false;}}
  const string SliderXaml=@"<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='Slider'>
 <Track x:Name='PART_Track'>
 <Track.DecreaseRepeatButton><RepeatButton Command='Slider.DecreaseLarge' Focusable='False'><RepeatButton.Template><ControlTemplate TargetType='RepeatButton'><Grid Background='Transparent'><Border Height='4' CornerRadius='2' Background='#F1F6FF'/></Grid></ControlTemplate></RepeatButton.Template></RepeatButton></Track.DecreaseRepeatButton>
@@ -136,20 +160,21 @@ partial class Lumi : Window {
  if(l.Count<6){var add=Button("+",79,Pick,"App hinzufügen");add.Height=70;dock.Children.Add(add);}}
  string Get(string name){string p;return apps.TryGetValue(name,out p)?p:null;}
  static void Log(Exception e){try{File.AppendAllText(Path.Combine(data,"lumi.log"),DateTime.Now+" "+e.Message+Environment.NewLine);}catch(IOException){}catch(UnauthorizedAccessException){}}
+
  void Phone(){
- if(busy)return;busy=true;
+ if(busy||phoneAge.IsRunning&&phoneAge.ElapsedMilliseconds<10000)return;busy=true;phoneAge.Restart();
  System.Threading.Tasks.Task.Run(()=>{string value="Akku nicht verfügbar";
- try{foreach(var proc in Process.GetProcessesByName("PhoneExperienceHost")){
+ try{foreach(var proc in Process.GetProcessesByName("PhoneExperienceHost"))using(proc){
  if(proc.MainWindowHandle==IntPtr.Zero)continue;
  var win=AutomationElement.FromHandle(proc.MainWindowHandle);
- var cache=new CacheRequest();cache.Add(AutomationElement.NameProperty);cache.Add(AutomationElement.AutomationIdProperty);cache.Add(AutomationElement.HelpTextProperty);
+ var cache=new CacheRequest{AutomationElementMode=AutomationElementMode.None};cache.Add(AutomationElement.NameProperty);cache.Add(AutomationElement.AutomationIdProperty);cache.Add(AutomationElement.HelpTextProperty);
  using(cache.Activate()){
  var nodes=win.FindAll(TreeScope.Descendants,System.Windows.Automation.Condition.TrueCondition);
  bool iphone=false;string level=null;
  foreach(AutomationElement n in nodes){string name=n.Cached.Name??"";string str=name+" "+n.Cached.AutomationId+" "+n.Cached.HelpText;
  if(name.Trim().StartsWith("iPhone",StringComparison.OrdinalIgnoreCase))iphone=true;
  if(Regex.IsMatch(str,"Akku|Batter|Ladestand",RegexOptions.IgnoreCase)||Regex.IsMatch(name,@"^\s*\d{1,3}\s*%\s*$")){
- var m=Regex.Match(str,@"\b(100|[0-9]{1,2})\s*(%|Prozent|percent)",RegexOptions.IgnoreCase);if(m.Success&&level==null)level=m.Groups[1].Value+" %";}}
+ var m=Regex.Match(str,@"\b(100|[0-9]{1,2})\s*(%|Prozent|percent)",RegexOptions.IgnoreCase);if(m.Success&&level==null)level=m.Groups[1].Value+" %";}if(iphone&&level!=null)break;}
  if(iphone&&level!=null)value=level;}}}
  catch{}Dispatcher.BeginInvoke(new Action(()=>{battery.Text=value;busy=false;}));});}
  void Launch(string path){if(path==null){hint.Text="Nicht gefunden";return;}try{var info=path.StartsWith("shell:")?new ProcessStartInfo("explorer.exe",path):new ProcessStartInfo(path);info.UseShellExecute=true;Process.Start(info);HidePanel();}catch(Exception e){Log(e);hint.Text="Start fehlgeschlagen";}}
@@ -178,13 +203,19 @@ partial class Lumi : Window {
  
  bool open;
  void Toggle(){if(open)HidePanel();else ShowPanel();}
- void HidePanel(){open=false;search.Clear();brief.Visibility=Visibility.Collapsed;Keyboard.ClearFocus();sheet.Visibility=Visibility.Collapsed;island.Background=B("#C4272729");}
- void ShowPanel(){open=true;ReadVolume();Music();Phone();WindowState=WindowState.Normal;sheet.Visibility=Visibility.Visible;island.Background=B("#BF585F68");Activate();search.Focus();search.SelectAll();
- var zoom=new ScaleTransform();sheet.RenderTransform=zoom;sheet.RenderTransformOrigin=new Point(.348,0);
- var ease=new CubicEase{EasingMode=EasingMode.EaseOut};
- var transition=new DoubleAnimation(.72,1,TimeSpan.FromMilliseconds(305)){EasingFunction=ease};
- zoom.BeginAnimation(ScaleTransform.ScaleXProperty,transition);zoom.BeginAnimation(ScaleTransform.ScaleYProperty,transition);
- sheet.BeginAnimation(OpacityProperty,new DoubleAnimation(.1,1,TimeSpan.FromMilliseconds(155)));}
+ readonly DispatcherTimer live=new DispatcherTimer(DispatcherPriority.Background){Interval=TimeSpan.FromSeconds(1)};
+ readonly Stopwatch mediaAge=new Stopwatch();
+ void RefreshWidgets(){
+ if(!open)return;
+ Tick();Phone();
+ if(!mediaAge.IsRunning||mediaAge.ElapsedMilliseconds>=1950){mediaAge.Restart();Music();}}
+ void HidePanel(){open=false;live.Stop();side.Children.Clear();currentList=null;account=null;mailActive=false;search.Clear();brief.Visibility=Visibility.Collapsed;Keyboard.ClearFocus();sheet.Visibility=Visibility.Hidden;island.Background=B("#C4272729");}
+ void ShowPanel(){
+ if(open){Activate();search.Focus();search.SelectAll();return;}
+ open=true;WindowState=WindowState.Normal;sheet.Visibility=Visibility.Visible;island.Background=B("#BF585F68");Activate();search.Focus();search.SelectAll();
+ // Present the panel before touching audio, media sessions or Phone Link.
+ live.Start();
+ Dispatcher.BeginInvoke(DispatcherPriority.Background,new Action(()=>{if(open){ReadVolume();RefreshWidgets();}}));}
  void Filter(){
  if(brief!=null)brief.Visibility=Visibility.Collapsed;results.Children.Clear();first=null;var q=search.Text.Trim();
  if(q.Length>0)foreach(var a in apps.Where(a=>a.Key.IndexOf(q,StringComparison.CurrentCultureIgnoreCase)>=0).OrderBy(a=>!a.Key.StartsWith(q,StringComparison.CurrentCultureIgnoreCase)).ThenBy(a=>a.Key.Length).Take(4)){
@@ -193,10 +224,10 @@ partial class Lumi : Window {
  foreach(var item in dashboardItems)item.Visibility=q.Length==0?Visibility.Visible:Visibility.Collapsed;
  mainPanel.Height=q.Length==0?362:137+55*results.Children.Count;
  popup.Visibility=q.Length==0?Visibility.Collapsed:Visibility.Visible;}
- void Tick(){
- var now=DateTime.Now;time.Text=now.ToString("HH:mm");date.Text=now.ToString("dddd, d. MMMM",CultureInfo.GetCultureInfo("de-DE"));
+ readonly long[] mem=new long[8]; DateTime lastClock; void Tick(){
+ var now=DateTime.Now;if(now.Minute!=lastClock.Minute||now.Hour!=lastClock.Hour||now.Date!=lastClock.Date)time.Text=now.ToString("HH:mm");if(now.Date!=lastClock.Date)date.Text=now.ToString("dddd, d. MMMM",CultureInfo.GetCultureInfo("de-DE"));lastClock=now;
  long a,b,c;if(GetSystemTimes(out a,out b,out c)){double total=b-k+c-u;if(total>0&&k>0)cpu.Text=Math.Max(0,100-100*(a-i)/total).ToString("0")+" %";i=a;k=b;u=c;}
- long[] mem=new long[8];mem[0]=64;if(GlobalMemoryStatusEx(mem))ram.Text=(mem[0]>>32)+" %";}
+ mem[0]=64;if(GlobalMemoryStatusEx(mem))ram.Text=(mem[0]>>32)+" %";}
  Lumi(){
  Restore();
  Title="LUMI";Topmost=true;ShowInTaskbar=true;ShowActivated=false;FontFamily=new FontFamily("Segoe UI Variable, Segoe UI");WindowStyle=WindowStyle.None;ResizeMode=ResizeMode.NoResize;var work=SystemParameters.WorkArea;double scale=Math.Min(1,Math.Min(work.Width/1390,work.Height/470));Width=1390*scale;Height=470*scale;Left=work.Left+(work.Width-Width)/2;Top=work.Top;
@@ -264,7 +295,7 @@ partial class Lumi : Window {
  PreviewKeyDown+=(s,e)=>{if(e.Key==Key.Escape){if(search.Text.Length>0)search.Clear();else if(brief.IsVisible)brief.Visibility=Visibility.Collapsed;else HidePanel();}if(e.Key==Key.Enter)Launch(first);};
  foreach(var folder in new[]{Environment.SpecialFolder.Programs,Environment.SpecialFolder.CommonPrograms})try{foreach(var file in Directory.EnumerateFiles(Environment.GetFolderPath(folder),"*.lnk",SearchOption.AllDirectories)){var name=Path.GetFileNameWithoutExtension(file);if(!Regex.IsMatch(name,"Uninstall|Deinstall",RegexOptions.IgnoreCase)&&!apps.ContainsKey(name))apps.Add(name,file);}}catch(IOException){}catch(UnauthorizedAccessException){}
  SourceInitialized+=(s,e)=>{var h=new WindowInteropHelper(this).Handle;if(!RegisterHotKey(h,1,0x4002,32))hint.Text="Kürzel belegt";else HwndSource.FromHwnd(h).AddHook(Hook);};
- cpu.Text=ram.Text="–";Tick();var timer=new DispatcherTimer{Interval=TimeSpan.FromSeconds(1)};timer.Tick+=(s,e)=>Tick();timer.Start();int counter=0;timer.Tick+=(s,e)=>{if(open&&++counter%10==0)Phone();if(open&&counter%2==0)Music();};HidePanel();Loaded+=(s,e)=>{Phone();winKey.IsChecked=prefs.WindowsKey;Poll();var polling=new DispatcherTimer{Interval=TimeSpan.FromMinutes(1)};polling.Tick+=(a,b)=>Poll();polling.Start();};Closed+=(s,e)=>{if(hook!=IntPtr.Zero)UnhookWindowsHookEx(hook);};Deactivated+=(s,e)=>{if(open&&!dialog)HidePanel();};StateChanged+=(s,e)=>{if(WindowState==WindowState.Minimized){HidePanel();WindowState=WindowState.Normal;}};}
+ cpu.Text=ram.Text="–";Tick();live.Tick+=(s,e)=>RefreshWidgets();HidePanel();Loaded+=(s,e)=>{winKey.IsChecked=prefs.WindowsKey;Poll();var polling=new DispatcherTimer{Interval=TimeSpan.FromMinutes(1)};polling.Tick+=(a,b)=>Poll();polling.Start();};Closed+=(s,e)=>{if(hook!=IntPtr.Zero)UnhookWindowsHookEx(hook);};Deactivated+=(s,e)=>{if(open&&!dialog)HidePanel();};StateChanged+=(s,e)=>{if(WindowState==WindowState.Minimized){HidePanel();WindowState=WindowState.Normal;}};}
  IntPtr Hook(IntPtr h,int msg,IntPtr w,IntPtr l,ref bool done){if(msg==0x312){ShowPanel();done=true;}return IntPtr.Zero;}
  [STAThread] static void Main(string[] args){if(args.Length>0&&args[0]=="--test"){SelfTest();return;}bool fresh;var gate=new System.Threading.Mutex(true,"LumiDesktop",out fresh);if(!fresh)return;
  try{new Application().Run(new Lumi());}catch(Exception e){Log(e);MessageBox.Show("Lumi konnte nicht starten: "+e.Message);}GC.KeepAlive(gate);}

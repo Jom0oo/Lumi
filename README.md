@@ -1,44 +1,43 @@
-# Lumi · 0.3.0 Beta
+# Lumi · 0.3.1 Beta
 
-Ein kompakter Windows-Launcher für den oberen Bildschirmrand. Öffne ihn mit der Windows-Taste oder Strg + Leertaste. Mit Esc schließt du die Suche und die Seitenleiste.
+Lumi is a compact Windows launcher that opens from the top of your screen. Press the Windows key or Ctrl + Space, type an app name and press Enter to launch the first match. Press Esc to clear the search or close the panel. The interface is currently in German.
 
-[Versionen und Download](https://github.com/Jom0oo/Lumi/releases)
+[Download Lumi for Windows x64](https://github.com/Jom0oo/Lumi/releases/tag/v0.3.1-beta) · [All releases](https://github.com/Jom0oo/Lumi/releases)
 
-## Neu in 0.3.0
+## What's new in 0.3.1
 
-Dashboard, App-Suche und Posteingang verwenden halbtransparente Flächen und feine Lichtkanten. Die Suche passt ihre Höhe an die Trefferzahl an. Der erste Treffer ist hervorgehoben und öffnet sich mit Enter. Der schmale Mail-Scrollbalken wird beim Darüberfahren breiter.
+The panel opens without the previous 305 ms zoom. Audio, media and Phone Link updates start after the panel becomes visible. Closing it pauses widget polling and releases the sidebar controls. Album art is decoded at a smaller size, and the icon cache holds up to 64 entries. Optional Gmail polling follows its own schedule.
 
-## Einstieg
+## Getting started
 
-1. Beende eine laufende ältere Version per Rechtsklick auf das Symbol. Starte die neue Lumi.exe. Die Beta ist nicht digital signiert.
-2. Füge mit + oder per Rechtsklick auf ein Suchergebnis bis zu sechs Programme hinzu. Rechtsklick auf einen Favoriten entfernt ihn.
-3. Das Menü am oberen Symbol enthält den Schalter für die Windows-Taste, den automatischen Gmail-Abruf, die Codex-Limits und den Einstellungsordner.
+1. Close any running copy from the top icon's right-click menu. Replace Lumi.exe and launch it. This beta is unsigned.
+2. Use + or right-click a search result to pin up to six apps. Right-click a favorite to remove it.
+3. Right-click the top icon to toggle the Windows key, manage Gmail polling, check Codex limits or open the settings folder.
 
-Lumi zeigt CPU, RAM, Medienwiedergabe und die Windows-Lautstärke. Die iPhone-Anzeige hängt von den in Smartphone-Link verfügbaren Informationen ab. Zum Anzeigen der Codex-Limits muss die angemeldete Codex-CLI als codex.exe im PATH liegen. Alternativ kann codex.path im Einstellungsordner den absoluten Programmpfad enthalten. Die Prozentwerte beziehen sich auf Nutzungsfenster.
+The dashboard includes CPU and RAM usage, media controls and Windows volume. iPhone battery information depends on what Phone Link exposes. The optional Codex view requires a signed-in Codex CLI. Put codex.exe on PATH or save its absolute path in codex.path in the settings folder. Percentages refer to the remaining allowance in each usage window.
 
 ## Gmail
 
-Diese Beta unterstützt ein Gmail-Konto je Windows-Profil. Der Zugriff ist optional. Jeder Nutzer richtet einen eigenen OAuth-Desktop-Client ein. Die App enthält keine gemeinsamen Zugangsdaten.
+Lumi supports one optional Gmail account per Windows profile. Each user supplies a Google OAuth desktop client. No shared credentials are bundled.
 
-1. In der [Google Cloud Console](https://console.cloud.google.com/) ein Projekt auswählen und die [Gmail API aktivieren](https://console.cloud.google.com/apis/library/gmail.googleapis.com).
-2. In Google Auth Platform die App konfigurieren. Bei externer Zielgruppe im Testbetrieb das eigene Google-Konto als Testnutzer hinzufügen. Unter Datenzugriff den Bereich gmail.readonly wählen.
-3. Unter [Clients](https://console.cloud.google.com/auth/clients) einen OAuth-Client vom Typ Desktop-App anlegen und dessen JSON-Datei lokal speichern. Diese Datei privat halten.
-4. In Lumi E-Mails öffnen, bei vorhandener lokaler Übersicht zunächst Live verbinden wählen. Auf Gmail verbinden klicken, die JSON-Datei auswählen und im normalen Browser bei Google anmelden. Die App nimmt über die lokale Loopback-Adresse die Antwort entgegen.
-5. Die rechte Spalte zeigt zehn Nachrichten mit Betreff, Absender und kurzer Vorschau. Ältere Nachrichten und Aktualisieren wechseln die Seite. Klick auf eine Nachricht öffnet Gmail. Die Zahl am Mailknopf zählt ungelesene Nachrichten unter den letzten zehn.
-6. Bei laufender App aktualisiert Lumi die erste Seite etwa jede Minute. Beim Lesen älterer Seiten pausiert der Abruf. Keine Push-Benachrichtigungen. Testkonten müssen unter Umständen erneut autorisiert werden.
+1. Choose a project in [Google Cloud Console](https://console.cloud.google.com/) and [enable the Gmail API](https://console.cloud.google.com/apis/library/gmail.googleapis.com).
+2. Configure Google Auth Platform. Add your Google account as a test user if your external app is in testing. Add the gmail.readonly scope under Data Access.
+3. Under [Clients](https://console.cloud.google.com/auth/clients), create a Desktop app client. Download its JSON file and keep it private.
+4. Open **E-Mails** in Lumi. If you see a local summary, choose **Live verbinden**. Select **Gmail verbinden**, choose the JSON file and sign in through your browser. The app receives the reply through a local loopback address.
+5. The sidebar shows ten messages per page with subject, sender and a short preview. Click a message to open it in Gmail. **Ältere Nachrichten** shows older messages. **Aktualisieren** returns to the latest page. The unread count covers only the latest ten messages.
 
-Lokal trennen löscht die lokale Anmeldung. Den Zugriff kannst du zusätzlich im [Google-Konto](https://myaccount.google.com/connections) widerrufen. Die App fordert Lesezugriff an, sendet keine E-Mails und ändert keinen Lesestatus. Nachrichten werden direkt bei Google abgerufen. Es gibt keine automatische KI-Auswertung.
+Automatic refresh checks for mail about once a minute while Lumi is running. It pauses while you browse older pages. Test accounts may need to authorize again. Use **Lokal trennen** to remove the local sign-in and [Google Account connections](https://myaccount.google.com/connections) to revoke access. Lumi reads previews directly from Gmail. It does not send mail, change read status or send messages to an AI service.
 
-## Lokale Dateien
+## Local data
 
-Unter %LOCALAPPDATA%\Lumi liegen settings.json mit Favoriten und Schaltern, settings.json.bak als vorheriger Stand und bei Anmeldung gmail.bin mit Windows-Datenschutz für den aktuellen Nutzer. Die Lautstärke bleibt eine Windows-Einstellung. Beim ersten Start übernimmt Lumi eine vorhandene meine-apps.txt neben der EXE. Lokale Dateien nicht veröffentlichen.
+%LOCALAPPDATA%\Lumi contains settings.json, its previous version settings.json.bak and, when connected, gmail.bin protected for the current Windows user. Windows manages the volume setting. On first launch Lumi imports meine-apps.txt if it exists next to the executable. Keep local files private.
 
-Optional zeigt Lumi vor der Anmeldung eine manuelle briefing.txt im Einstellungsordner an. Die erste Zeile enthält den Stand, jede weitere Zeile hat das Format GmailID|Titel|Kurztext. lumi-mail.txt wählt die zugehörige Adresse. Mit einer aktiven Verbindung ersetzt der Live-Posteingang diese Momentaufnahme. Zusätzliche Apps lassen sich über apps.tsv neben der EXE ergänzen (Name, Tabulator, Pfad oder App-ID).
+Before connecting Gmail you can put a manual briefing.txt in the settings folder. Use a date on the first line and GmailID|Title|Summary on subsequent lines. lumi-mail.txt selects the account. The live inbox replaces this snapshot after sign-in. To add custom apps, place apps.tsv next to Lumi.exe with a name and a path or app ID separated by a tab on each line.
 
-## Entwicklung
+## Build and test
 
-Windows 10/11 x64 mit .NET Framework 4.8 und Windows-Metadaten. bauen.bat kompiliert und startet Lumi. Mit bauen.bat build nur kompilieren. bauen.bat test prüft Speicherung, Hinzufügen, Entfernen und die Mailansicht mit Testdaten. Die echte Google-Anmeldung ist separat zu testen.
+Use Windows 10 or 11 x64 with .NET Framework 4.8 and Windows metadata. Run `bauen.bat` to compile and launch, `bauen.bat build` to compile only, or `bauen.bat test` to run the local checks. The checks cover settings, favorites, search and the mail sidebar with sample data. Test live Google sign-in separately.
 
-Die Windows-Taste wird über einen abschaltbaren Tastatur-Hook erkannt. Tastatureingaben werden weder protokolliert noch übertragen. Beim Beenden wird der Hook entfernt.
+The optional Windows-key shortcut uses a keyboard hook. Lumi does not log or transmit keystrokes. The hook is removed on exit.
 
-MIT-Lizenz. Entstanden mit Unterstützung von KI.
+MIT license. Built with AI assistance.

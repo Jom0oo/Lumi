@@ -26,3 +26,4 @@ Geschrieben in C# (WPF), entstanden mit Hilfe von KI.
 
 ## Hinweis
 Lumi nutzt für die Windows-Taste einen Tastatur-Hook. Virenscanner können deshalb warnen.
+<img width="648" height="358" alt="image" src="https://github.com/user-attachments/assets/4151fc29-047d-4d34-8f89-0ec8ee58f121" />

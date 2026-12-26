@@ -90,7 +90,7 @@ partial class Lumi : Window {
  session=all.FirstOrDefault(x=>x.GetPlaybackInfo().PlaybackStatus==GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing)??manager.GetCurrentSession()??all.FirstOrDefault();
  if(session!=null){
  var meta=await ReadOp(session.TryGetMediaPropertiesAsync());
- song.Text=meta.Title;artist.Text=meta.Artist+(session.GetPlaybackInfo().PlaybackStatus==GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing?"":"  ·  Pausiert");
+ playing=session.GetPlaybackInfo().PlaybackStatus==GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;song.Text=meta.Title;artist.Text=meta.Artist+(playing?"":"  ·  Pausiert");
  var key=meta.Title+"|"+meta.Artist;
  if(key!=coverKey){
  cover.Source=IconFor(Get("Spotify"));
@@ -106,7 +106,7 @@ partial class Lumi : Window {
  }}}}}coverKey=key;}
  }else{song.Text="Keine Wiedergabe";artist.Text="Play öffnet Spotify";cover.Source=IconFor(Get("Spotify"));coverKey=null;}
  }catch(Exception e){manager=null;session=null;artist.Text="Medien nicht lesbar";Log(e);}
- finally{reading=false;}
+ finally{reading=false;UpdateIsland();}
  }
  async void Media(byte code){
  if(session==null){if(code==179)Launch(Get("Spotify"));return;}
@@ -218,10 +218,7 @@ partial class Lumi : Window {
  Dispatcher.BeginInvoke(DispatcherPriority.Background,new Action(()=>{if(open){ReadVolume();RefreshWidgets();}}));}
  void Filter(){
  if(brief!=null)brief.Visibility=Visibility.Collapsed;results.Children.Clear();first=null;var q=search.Text.Trim();
- if(q.Length>0)foreach(var a in apps.Where(a=>a.Key.IndexOf(q,StringComparison.CurrentCultureIgnoreCase)>=0).OrderBy(a=>!a.Key.StartsWith(q,StringComparison.CurrentCultureIgnoreCase)).ThenBy(a=>a.Key.Length).Take(4)){
- var path=a.Value;if(first==null)first=path;results.Children.Add(SearchRow(a.Key,path,results.Children.Count==0));}
- if(q.Length>0&&first==null)results.Children.Add(new Border{Child=T("Keine passende App gefunden",14,"#E7E7E7"),Height=50,Padding=new Thickness(14,0,0,0)});
- foreach(var item in dashboardItems)item.Visibility=q.Length==0?Visibility.Visible:Visibility.Collapsed;
+ Matches(q); foreach(var item in dashboardItems)item.Visibility=q.Length==0?Visibility.Visible:Visibility.Collapsed;
  mainPanel.Height=q.Length==0?362:137+55*results.Children.Count;
  popup.Visibility=q.Length==0?Visibility.Collapsed:Visibility.Visible;}
  readonly long[] mem=new long[8]; DateTime lastClock; void Tick(){
@@ -258,11 +255,11 @@ partial class Lumi : Window {
  Put(body,head,0,0);
  time.FontWeight=FontWeights.Light;Put(head,time,26,10);Put(head,date,125,24);date.Foreground=B("#DADADA");
  Action<Canvas,string,double,Action,string,double> chip=(host,title,x,act,tip,w)=>{var b=Button(title,w,act,tip);b.Height=29;b.Background=Brushes.Transparent;b.BorderBrush=Brushes.Transparent;b.MouseLeave+=(s,e)=>b.Background=Brushes.Transparent;((TextBlock)b.Child).FontSize=13;Put(host,b,x,13);};
- chip(body,"Task-Manager",350,()=>Launch("taskmgr.exe"),"Task-Manager öffnen",125);
- chip(body,"Einstellungen",485,()=>Launch("ms-settings:"),"Windows-Einstellungen",130);
+ chip(body,"Kontrollzentrum",342,Quick,"Schnellzugriff",140);
+ chip(body,"Einstellungen",485,Personalize,"Lumi anpassen",130);
  var bar=new Canvas();var field=Glass(bar,606,46);field.Effect=null;field.Background=Fade(90,"#410D0E11","#27121419");field.BorderBrush=Fade(85,"#30FFFFFF","#55FFFFFF");field.CornerRadius=new CornerRadius(13);Put(body,field,21,65);
  var lens=new System.Windows.Shapes.Path{Data=Geometry.Parse("M 14,8 A 6,6 0 1 1 2,8 A 6,6 0 1 1 14,8 M 12,12 L 18,18"),Stroke=B("#F3F4F6"),StrokeThickness=1.6};Put(bar,lens,14,12);
- var placeholder=T("Apps und Einstellungen suchen",15,"#E2E2E2");placeholder.IsHitTestVisible=false;
+ var placeholder=T("Apps, Dateien, Einstellungen oder Rechnung",15,"#E2E2E2");placeholder.IsHitTestVisible=false;
  search.FontSize=15;Put(bar,placeholder,45,11);Put(bar,search,43,10);Put(bar,hint,467,13);hint.Text="Strg  +  Leertaste";hint.Foreground=B("#DDDDDD");
  bar.Background=Brushes.Transparent;bar.MouseLeftButtonDown+=(s,e)=>search.Focus();
  apps["YouTube"]="https://www.youtube.com";FillDock();
@@ -292,10 +289,10 @@ partial class Lumi : Window {
  Put(sound,speaker,12,14);Put(sound,volume,48,11);Put(sound,percent,572,14);
  dashboardItems=new UIElement[]{dock,foot,player,sound};popup=new Border{Child=results,Width=606};Put(body,popup,21,119);Filter();
  search.TextChanged+=(s,e)=>{placeholder.Visibility=search.Text.Length==0?Visibility.Visible:Visibility.Hidden;Filter();};
- PreviewKeyDown+=(s,e)=>{if(e.Key==Key.Escape){if(search.Text.Length>0)search.Clear();else if(brief.IsVisible)brief.Visibility=Visibility.Collapsed;else HidePanel();}if(e.Key==Key.Enter)Launch(first);};
+ PreviewKeyDown+=(s,e)=>{if(e.Key==Key.Escape){if(search.Text.Length>0)search.Clear();else if(brief.IsVisible)brief.Visibility=Visibility.Collapsed;else HidePanel();}if(e.Key==Key.Enter && search.IsKeyboardFocused){if(answer!=null)CopyAnswer();else if(first!=null)Launch(first);e.Handled=true;}};
  foreach(var folder in new[]{Environment.SpecialFolder.Programs,Environment.SpecialFolder.CommonPrograms})try{foreach(var file in Directory.EnumerateFiles(Environment.GetFolderPath(folder),"*.lnk",SearchOption.AllDirectories)){var name=Path.GetFileNameWithoutExtension(file);if(!Regex.IsMatch(name,"Uninstall|Deinstall",RegexOptions.IgnoreCase)&&!apps.ContainsKey(name))apps.Add(name,file);}}catch(IOException){}catch(UnauthorizedAccessException){}
  SourceInitialized+=(s,e)=>{var h=new WindowInteropHelper(this).Handle;if(!RegisterHotKey(h,1,0x4002,32))hint.Text="Kürzel belegt";else HwndSource.FromHwnd(h).AddHook(Hook);};
- cpu.Text=ram.Text="–";Tick();live.Tick+=(s,e)=>RefreshWidgets();HidePanel();Loaded+=(s,e)=>{winKey.IsChecked=prefs.WindowsKey;Poll();var polling=new DispatcherTimer{Interval=TimeSpan.FromMinutes(1)};polling.Tick+=(a,b)=>Poll();polling.Start();};Closed+=(s,e)=>{if(hook!=IntPtr.Zero)UnhookWindowsHookEx(hook);};Deactivated+=(s,e)=>{if(open&&!dialog)HidePanel();};StateChanged+=(s,e)=>{if(WindowState==WindowState.Minimized){HidePanel();WindowState=WindowState.Normal;}};}
+ SetupFeatures(winKey,autoMail);cpu.Text=ram.Text="–";Tick();live.Tick+=(s,e)=>RefreshWidgets();HidePanel();Loaded+=(s,e)=>{winKey.IsChecked=prefs.WindowsKey;Poll();var polling=new DispatcherTimer{Interval=TimeSpan.FromMinutes(1)};polling.Tick+=(a,b)=>Poll();polling.Start();};Closed+=(s,e)=>{if(hook!=IntPtr.Zero)UnhookWindowsHookEx(hook);};Deactivated+=(s,e)=>{if(open&&!dialog)HidePanel();};StateChanged+=(s,e)=>{if(WindowState==WindowState.Minimized){HidePanel();WindowState=WindowState.Normal;}};}
  IntPtr Hook(IntPtr h,int msg,IntPtr w,IntPtr l,ref bool done){if(msg==0x312){ShowPanel();done=true;}return IntPtr.Zero;}
  [STAThread] static void Main(string[] args){if(args.Length>0&&args[0]=="--test"){SelfTest();return;}bool fresh;var gate=new System.Threading.Mutex(true,"LumiDesktop",out fresh);if(!fresh)return;
  try{new Application().Run(new Lumi());}catch(Exception e){Log(e);MessageBox.Show("Lumi konnte nicht starten: "+e.Message);}GC.KeepAlive(gate);}

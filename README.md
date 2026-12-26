@@ -1,10 +1,17 @@
-# Lumi · 0.4.0 Beta
+# Lumi · 0.5.0 Beta
 
 Lumi is a compact Windows launcher that opens from the top of your screen. Press the Windows key or Ctrl + Space, type an app name and press Enter to launch the first match. Press Esc to clear the search or close the panel. The interface is currently in German.
 
-[Download Lumi for Windows x64](https://github.com/Jom0oo/Lumi/releases/tag/v0.4.0-beta) · [All releases](https://github.com/Jom0oo/Lumi/releases)
+[Download Lumi for Windows x64](https://github.com/Jom0oo/Lumi/releases/tag/v0.5.0-beta) · [All releases](https://github.com/Jom0oo/Lumi/releases)
 
-## What's new in 0.4.0
+## What's new in 0.5.0
+
+- **Dynamic Island** shows the current Windows media session with artwork, play/pause and skip buttons. Click the title to open Lumi. The compact view checks for media every four seconds when enabled.
+- **Kontrollzentrum** controls volume and supported built-in display brightness. Tiles open Wi-Fi, Bluetooth, sound, display, Windows settings and Task Manager. Unsupported displays get a settings shortcut.
+- **Smart Search** matches apps and settings. After two characters it also searches common documents, media and folders on Desktop, in Documents and in the default Downloads folder, including one subfolder level. This optional in-memory scan skips hidden entries and reparse points, stops at 3,000 entries or approximately 1.5 seconds and refreshes on demand after a minute. Try (1,5 + 2) * 4 and press Enter to copy the result.
+- **Einstellungen** saves your preferences for the music island, glass transparency, local search, Windows key and Gmail polling.
+
+## Mail accounts
 
 Switch between two Gmail inboxes without signing out. Existing sign-ins stay in place. Lumi remembers the last connected inbox you selected. Each account has its own protected credentials, message list and unread count.
 

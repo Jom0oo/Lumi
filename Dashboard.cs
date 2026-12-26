@@ -20,14 +20,26 @@ partial class Lumi
         var a = new Lumi();
         a.prefs.WindowsKey = false;
         a.prefs.AutoMail = false;
-        a.Pin("Editor", "notepad.exe");
+        a.prefs.LightGlass = true; a.Pin("Editor", "notepad.exe");
         var b = new Lumi();
-        if (b.prefs.WindowsKey || b.prefs.AutoMail || b.Favs().Count != 1)
+        if (!b.prefs.LightGlass || b.prefs.WindowsKey || b.prefs.AutoMail || b.Favs().Count != 1)
             throw new Exception("Save");
         b.Unpin("notepad.exe");
         var c = new Lumi();
         if (c.Favs().Count != 0)
             throw new Exception("Remove");
+        c.Quick();
+        if(!c.side.Children.OfType<Slider>().Any())throw new Exception("Quick controls");
+        c.Personalize();
+        if(c.side.Children.Count!=8)throw new Exception("Options");
+        c.SetIsland(true);
+        if(c.island.Width!=354)throw new Exception("Music");
+        c.SetIsland(false);
+        c.search.Text="(1,5+2)*4-6/2";
+        if(c.answer!="11"||Calculation.Solve("1/0")!="Rechenfehler"||Calculation.Solve("2+(")!=null)throw new Exception("Math");
+        c.files.Add(Path.Combine(data,"sample789.pdf"));
+        c.search.Text="sample789";
+        if(c.first!=c.files[0])throw new Exception("Files");
         c.search.Text="a";
         if(c.results.Children.Count!=4||c.dock.Visibility!=Visibility.Collapsed||c.popup.Background!=null)throw new Exception("Search surface");
         c.search.Text="WLAN";
@@ -94,6 +106,9 @@ partial class Lumi
     static string settingsFile = Path.Combine(data, "settings.json");
     public class Preferences
     {
+        public bool HideIsland { get; set; }
+        public bool LightGlass { get; set; }
+        public bool NoFiles { get; set; }
         public bool WindowsKey { get; set; }
         public bool AutoMail { get; set; }
         public int MailSlot { get; set; }

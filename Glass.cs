@@ -9,11 +9,14 @@ partial class Lumi
 {
     static LinearGradientBrush Fade(double angle, params string[] colors)
     {
+        string key=angle+"|"+string.Join("|",colors);
+        LinearGradientBrush cached;
+        if(gradients.TryGetValue(key,out cached))return cached;
         var brush = new LinearGradientBrush(Colors.Transparent,Colors.Transparent,angle);
         brush.GradientStops.Clear();
         for(int i=0;i<colors.Length;i++)
-            brush.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString(colors[i]), i/(double)(colors.Length-1)));
-        brush.Freeze();
+            brush.GradientStops.Add(new GradientStop(Tone(colors[i]), i/(double)(colors.Length-1)));
+        gradients[key]=brush;
         return brush;
     }
 
@@ -125,23 +128,13 @@ partial class Lumi
         Put(rail,new Border{Width=188,Height=360,CornerRadius=new CornerRadius(26,0,0,26),
             Background=Fade(90,"#324A99CB","#11729EAC","#24798176"),
             BorderThickness=new Thickness(0,0,1.3,0),BorderBrush=B("#CFFFFFFF")},0,0);
-        string[] colors={"#FF6059","#FFBF31","#33C749"};
-        string[] tips={"Dashboard ausblenden","Zur Übersicht zurück","Kontrollzentrum öffnen"};
-        System.Action[] actions={HidePanel,()=>{search.Clear();brief.Visibility=Visibility.Collapsed;search.Focus();},Quick};
-        for(int i=0;i<3;i++){
-            int index=i;
-            var dot=new Border{Width=15,Height=15,CornerRadius=new CornerRadius(8),
-                Background=Fade(90,new[]{"#FF9990","#FFE782","#76E888"}[i],colors[i]),BorderBrush=B(colors[i]),
-                BorderThickness=new Thickness(1),ToolTip=tips[i],Cursor=System.Windows.Input.Cursors.Hand};
-            dot.MouseLeftButtonUp+=(s,e)=>actions[index]();
-            Put(rail,dot,20+24*i,25);
-        }
+        var brand=T("Lumi",21);brand.FontWeight=FontWeights.SemiBold;Put(rail,brand,21,17);
         Put(rail,T("Favoriten",12,"#777777"),21,66);
         NavRow(rail,89,"\uE80F","Übersicht",()=>{search.Clear();brief.Visibility=Visibility.Collapsed;search.Focus();},true);
         NavRow(rail,125,"\uE896","Downloads",()=>Launch("shell:Downloads"),false);
         NavRow(rail,161,"\uE8A5","Dokumente",()=>Launch("shell:Personal"),false);
         NavRow(rail,197,"\uE7F4","Desktop",()=>Launch("shell:Desktop"),false);
-        Put(rail,T("Lumi",12,"#777777"),21,246);
+        Put(rail,T("System",12,"#777777"),21,246);
         NavRow(rail,269,"\uE9E9","Kontrollzentrum",Quick,false);
         NavRow(rail,305,"\uE713","Einstellungen",Personalize,false);
     }
@@ -169,5 +162,74 @@ partial class Lumi
         row.MouseEnter+=(s,e)=>row.Background=B("#A0FFFFFF");
         row.MouseLeave+=(s,e)=>row.Background=normal;
         Put(rail,row,12,y);
+    }
+}
+
+partial class Lumi
+{
+    static bool dark;
+    static readonly System.Collections.Generic.Dictionary<string,LinearGradientBrush> gradients =
+        new System.Collections.Generic.Dictionary<string,LinearGradientBrush>();
+
+    static Color Tone(string hex)
+    {
+        if(dark){
+            switch(hex){
+                case "#192330": case "#152333": case "#20354A": hex="#F4F7FC";break;
+                case "#425365": case "#415066": case "#455466":hex="#C4CFDD";break;
+                case "#2467CD": case "#245DC7":hex="#83BCFF";break;
+                case "#EBE6F2FA": case "#F5EBF6FF":hex="#F01B202A";break;
+                case "#FFF7FBFF":hex="#FF343D4B";break;
+                case "#E5E5F3FE": case "#ECF4F9FF":hex="#F329313F";break;
+                case "#E0F6FAFF":hex="#EF202632";break;
+                case "#D1E8ECE9":hex="#EE191E27";break;
+                case "#D7DEE5E7":hex="#F0141820";break;
+                case "#2021384A": case "#23293B50":hex="#25FFFFFF";break;
+                case "#66CBE6FF": case "#42D9EEFF":hex="#334C91F2";break;
+                default:
+                    if(hex.Length==9 && hex.EndsWith("FFFFFF")){
+                        var c=(Color)ColorConverter.ConvertFromString(hex);
+                        c.A=(byte)(c.A*.32);
+                        return c;
+                    }
+                    break;
+            }
+        }
+        return (Color)ColorConverter.ConvertFromString(hex);
+    }
+
+    static void Theme(bool enabled)
+    {
+        if(enabled==dark)return;
+        dark=enabled;
+        foreach(var pair in brushes)((SolidColorBrush)pair.Value).Color=Tone(pair.Key);
+        foreach(var pair in gradients){
+            var keys=pair.Key.Split('|');
+            for(int i=0;i<pair.Value.GradientStops.Count;i++)
+                pair.Value.GradientStops[i].Color=Tone(keys[i+1]);
+        }
+    }
+
+    void Reveal()
+    {
+        if(!SystemParameters.ClientAreaAnimation)return;
+        var scale=new ScaleTransform(1,1,261,0);
+        var slide=new TranslateTransform();
+        var motion=new TransformGroup();
+        motion.Children.Add(scale);
+        motion.Children.Add(slide);
+        sheet.RenderTransform=motion;
+        scale.BeginAnimation(ScaleTransform.ScaleXProperty,Opening(.90,1,270));
+        scale.BeginAnimation(ScaleTransform.ScaleYProperty,Opening(.80,1,300));
+        slide.BeginAnimation(TranslateTransform.YProperty,Opening(-32,0,290));
+        sheet.BeginAnimation(OpacityProperty,Opening(0,1,170));
+    }
+
+    static System.Windows.Media.Animation.DoubleAnimation Opening(double from,double to,int ms)
+    {
+        return new System.Windows.Media.Animation.DoubleAnimation(from,to,System.TimeSpan.FromMilliseconds(ms)){
+            EasingFunction=new System.Windows.Media.Animation.CubicEase{EasingMode=System.Windows.Media.Animation.EasingMode.EaseOut},
+            FillBehavior=System.Windows.Media.Animation.FillBehavior.Stop
+        };
     }
 }

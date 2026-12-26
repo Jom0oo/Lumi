@@ -1,19 +1,19 @@
-# Lumi · 0.6.0 Beta
+# Lumi · 0.7.0 Beta
 
 Lumi is a compact Windows launcher that opens from the top of your screen. Press the Windows key or Ctrl + Space, type an app name and press Enter to launch the first match. Press Esc to clear the search or close the panel. The interface is currently in German.
 
-[Download Lumi for Windows x64](https://github.com/Jom0oo/Lumi/releases/tag/v0.6.0-beta) · [All releases](https://github.com/Jom0oo/Lumi/releases)
+[Download Lumi for Windows x64](https://github.com/Jom0oo/Lumi/releases/tag/v0.7.0-beta) · [All releases](https://github.com/Jom0oo/Lumi/releases)
 
-## What's new in 0.6.0
+## What's new in 0.7.0
 
-A light translucent dashboard with a new Favorites sidebar, larger app icons and matching search, media, mail and control surfaces. Use the colored buttons to hide Lumi (red), return to Overview (yellow) or open Control Center (green). Downloads, Documents and Desktop open through Windows.
+Switch between light and dark glass under Einstellungen. Lumi saves the choice locally. Opening the dashboard from the island or keyboard now uses a short slide, fade and scale transition that respects Windows animation settings. The sidebar no longer has colored buttons and the brightness slider has been removed.
 
 ## Features
 
 - **Dynamic Island** shows the current Windows media session with artwork, play/pause and skip buttons. Click the title to open Lumi. The compact view checks for media every four seconds when enabled.
-- **Kontrollzentrum** controls volume and supported built-in display brightness. Tiles open Wi-Fi, Bluetooth, sound, display, Windows settings and Task Manager. Unsupported displays get a settings shortcut.
+- **Kontrollzentrum** controls volume. Tiles open Wi-Fi, Bluetooth, sound, display, Windows settings and Task Manager.
 - **Smart Search** matches apps and settings. After two characters it also searches common documents, media and folders on Desktop, in Documents and in the default Downloads folder, including one subfolder level. This optional in-memory scan skips hidden entries and reparse points, stops at 3,000 entries or approximately 1.5 seconds and refreshes on demand after a minute. Try (1,5 + 2) * 4 and press Enter to copy the result.
-- **Einstellungen** saves your preferences for the music island, glass transparency, local search, Windows key and Gmail polling.
+- **Einstellungen** saves your preferences for Dark Mode, the music island, glass transparency, local search, Windows key and Gmail polling.
 
 ## Mail accounts
 

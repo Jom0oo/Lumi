@@ -24,7 +24,7 @@ partial class Lumi : Window {
  long i,k,u;
  static readonly Dictionary<string,Brush> brushes=new Dictionary<string,Brush>();
  static Brush B(string s){
- Brush b;if(!brushes.TryGetValue(s,out b)){b=(Brush)new BrushConverter().ConvertFromString(s);b.Freeze();brushes[s]=b;}return b;}
+ Brush b;if(!brushes.TryGetValue(s,out b)){b=new SolidColorBrush(Tone(s));brushes[s]=b;}return b;}
  static TextBlock T(string s,double size,string color="#FAFAFA"){
  return new TextBlock{Text=s,FontSize=size,Foreground=B(color=="#FAFAFA"?"#192330":color=="#AEE1FF"?"#2467CD":"#425365"),VerticalAlignment=VerticalAlignment.Center,TextTrimming=TextTrimming.CharacterEllipsis};}
  static StackPanel Row(){return new StackPanel{Orientation=Orientation.Horizontal};}
@@ -150,7 +150,7 @@ partial class Lumi : Window {
 <Track x:Name='PART_Track'>
 <Track.DecreaseRepeatButton><RepeatButton Command='Slider.DecreaseLarge' Focusable='False'><RepeatButton.Template><ControlTemplate TargetType='RepeatButton'><Grid Background='Transparent'><Border Height='4' CornerRadius='2' Background='#4582F2'/></Grid></ControlTemplate></RepeatButton.Template></RepeatButton></Track.DecreaseRepeatButton>
 <Track.Thumb><Thumb><Thumb.Template><ControlTemplate TargetType='Thumb'><Grid Width='20' Height='20'><Ellipse Fill='#FFFFFF' Stroke='#22FFFFFF'/><Ellipse Width='11' Height='11' Fill='#4582F2'/></Grid></ControlTemplate></Thumb.Template></Thumb></Track.Thumb>
-<Track.IncreaseRepeatButton><RepeatButton Command='Slider.IncreaseLarge' Focusable='False'><RepeatButton.Template><ControlTemplate TargetType='RepeatButton'><Grid Background='Transparent'><Border Height='4' CornerRadius='2' Background='#29203551'/></Grid></ControlTemplate></RepeatButton.Template></RepeatButton></Track.IncreaseRepeatButton>
+<Track.IncreaseRepeatButton><RepeatButton Command='Slider.IncreaseLarge' Focusable='False'><RepeatButton.Template><ControlTemplate TargetType='RepeatButton'><Grid Background='Transparent'><Border Height='4' CornerRadius='2' Background='#987F91A9'/></Grid></ControlTemplate></RepeatButton.Template></RepeatButton></Track.IncreaseRepeatButton>
 </Track></ControlTemplate>";
  StackPanel dock=Row();
  void Pin(string name,string path){var l=Favs();if(l.Any(x=>x[1]==path))return;if(l.Count>=6){hint.Text="Leiste ist voll";return;}l.Add(new[]{name,path});Save(l);}
@@ -212,7 +212,7 @@ partial class Lumi : Window {
  void HidePanel(){open=false;live.Stop();side.Children.Clear();currentList=null;account=null;mailActive=false;search.Clear();brief.Visibility=Visibility.Collapsed;Keyboard.ClearFocus();sheet.Visibility=Visibility.Hidden;island.Background=B("#EBE6F2FA");}
  void ShowPanel(){
  if(open){Activate();search.Focus();search.SelectAll();return;}
- open=true;WindowState=WindowState.Normal;sheet.Visibility=Visibility.Visible;island.Background=B("#F5EBF6FF");Activate();search.Focus();search.SelectAll();
+ Reveal();open=true;WindowState=WindowState.Normal;sheet.Visibility=Visibility.Visible;island.Background=B("#F5EBF6FF");Activate();search.Focus();search.SelectAll();
  // Present the panel before touching audio, media sessions or Phone Link.
  live.Start();
  Dispatcher.BeginInvoke(DispatcherPriority.Background,new Action(()=>{if(open){ReadVolume();RefreshWidgets();}}));}

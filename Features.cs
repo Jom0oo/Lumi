@@ -67,6 +67,7 @@ partial class Lumi
 
     void ApplyLook()
     {
+        Theme(prefs.DarkMode);
         foreach(var panel in new[]{mainPanel,brief})
         {
             var layers=(Grid)panel.Child;
@@ -92,15 +93,15 @@ partial class Lumi
             Personalize();
         });
         row.Margin=new Thickness(0);
-        row.Height=42;
+        row.Height=38;
         row.ToolTip=title;
         var line=new Canvas();
-        Put(line,T(title,14),13,10);
+        Put(line,T(title,14),13,8);
         var trackSwitch=new Border{Width=39,Height=23,CornerRadius=new CornerRadius(12),
             Background=B(on?"#35B978":"#53506177"),
             Child=new Border{Width=19,Height=19,Margin=new Thickness(2),CornerRadius=new CornerRadius(10),
                 Background=Brushes.White,HorizontalAlignment=on?HorizontalAlignment.Right:HorizontalAlignment.Left}};
-        Put(line,trackSwitch,228,8);
+        Put(line,trackSwitch,228,6);
         row.Child=line;
         Put(side,row,20,y);
     }
@@ -108,18 +109,19 @@ partial class Lumi
     void Personalize()
     {
         ToolsPanel("Lumi anpassen");
-        Option("Musik in der Island",!prefs.HideIsland,55,()=>{
+        Option("Dark Mode",prefs.DarkMode,52,()=>prefs.DarkMode=!prefs.DarkMode);
+        Option("Musik in der Island",!prefs.HideIsland,96,()=>{
             prefs.HideIsland=!prefs.HideIsland;
             if(prefs.HideIsland)watch.Stop();else {watch.Start();Music();}
         });
-        Option("Mehr Transparenz",prefs.LightGlass,106,()=>prefs.LightGlass=!prefs.LightGlass);
-        Option("Dateien durchsuchen",!prefs.NoFiles,157,()=>{
+        Option("Mehr Transparenz",prefs.LightGlass,140,()=>prefs.LightGlass=!prefs.LightGlass);
+        Option("Dateien durchsuchen",!prefs.NoFiles,184,()=>{
             prefs.NoFiles=!prefs.NoFiles;
             files.Clear();
             fileAge=DateTime.MinValue;
         });
-        Option("Windows-Taste",prefs.WindowsKey,208,()=>keyOption.IsChecked=!prefs.WindowsKey);
-        Option("Gmail jede Minute",prefs.AutoMail,259,()=>{
+        Option("Windows-Taste",prefs.WindowsKey,228,()=>keyOption.IsChecked=!prefs.WindowsKey);
+        Option("Gmail jede Minute",prefs.AutoMail,272,()=>{
             prefs.AutoMail=!prefs.AutoMail;
             mailOption.IsChecked=prefs.AutoMail;
             Poll();
@@ -152,54 +154,11 @@ partial class Lumi
             inner.Children.Add(label);
             Put(side,tile,20+i%2*146,54+i/2*76);
         }
-        Put(side,T("Lautstärke",13),23,284);
-        var level=new Slider{Template=volume.Template,Height=24,Width=181,Maximum=100,IsMoveToPointEnabled=true};
+        Put(side,T("Lautstärke",13),23,282);
+        var level=new Slider{Template=volume.Template,Height=24,Width=274,Maximum=100,IsMoveToPointEnabled=true};
         level.SetBinding(Slider.ValueProperty,new System.Windows.Data.Binding("Value"){Source=volume,Mode=System.Windows.Data.BindingMode.TwoWay});
-        Put(side,level,118,281);
-        Put(side,T("Helligkeit",13),23,319);
-        var fallback=Mini("Anzeige öffnen  ↗",175,()=>Launch("ms-settings:display"));
-        Put(side,fallback,116,305);
-        if(open)Brightness(fallback);
+        Put(side,level,23,307);
         ReadVolume();
-    }
-
-    static byte? MonitorLevel(byte? value)
-    {
-        string type=value.HasValue?"WmiMonitorBrightnessMethods":"WmiMonitorBrightness";
-        try{
-            using(var query=new System.Management.ManagementObjectSearcher(@"root\WMI","SELECT * FROM "+type+" WHERE Active = TRUE"))
-            using(var monitors=query.Get()){
-                foreach(System.Management.ManagementObject monitor in monitors)
-                using(monitor){
-                    if(!value.HasValue)return Convert.ToByte(monitor["CurrentBrightness"]);
-                    var result=monitor.InvokeMethod("WmiSetBrightness",new object[]{0u,value.Value});
-                    if(Convert.ToUInt32(result)==0)return value;
-                }
-            }
-        }catch(Exception){}
-        return null;
-    }
-
-    async void Brightness(Border fallback)
-    {
-        var current=await Task.Run(()=>MonitorLevel(null));
-        if(!current.HasValue||!side.Children.Contains(fallback))return;
-        fallback.Visibility=Visibility.Hidden;
-        var light=new Slider{Template=volume.Template,Height=24,Width=181,Maximum=100,
-            Value=current.Value,IsMoveToPointEnabled=true,ToolTip="Displayhelligkeit"};
-        Put(side,light,118,316);
-        var delay=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(240)};
-        delay.Tick+=async (s,e)=>{
-            delay.Stop();
-            light.IsEnabled=false;
-            byte next=(byte)Math.Round(light.Value);
-            var result=await Task.Run(()=>MonitorLevel(next));
-            if(!result.HasValue){
-                light.Visibility=Visibility.Hidden;
-                fallback.Visibility=Visibility.Visible;
-            }else light.IsEnabled=true;
-        };
-        light.ValueChanged+=(s,e)=>{delay.Stop();delay.Start();};
     }
 
     class Calculation

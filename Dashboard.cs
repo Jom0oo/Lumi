@@ -20,18 +20,26 @@ partial class Lumi
         var a = new Lumi();
         a.prefs.WindowsKey = false;
         a.prefs.AutoMail = false;
-        a.prefs.LightGlass = true; a.Pin("Editor", "notepad.exe");
+        a.prefs.DarkMode=true; a.prefs.LightGlass = true; a.Pin("Editor", "notepad.exe");
         var b = new Lumi();
-        if (!b.prefs.LightGlass || b.prefs.WindowsKey || b.prefs.AutoMail || b.Favs().Count != 1)
+        if (!b.prefs.DarkMode || !b.prefs.LightGlass || b.prefs.WindowsKey || b.prefs.AutoMail || b.Favs().Count != 1)
             throw new Exception("Save");
         b.Unpin("notepad.exe");
         var c = new Lumi();
         if (c.Favs().Count != 0)
             throw new Exception("Remove");
+        var ink=(SolidColorBrush)c.time.Foreground;
+        var night=ink.Color;
+        c.prefs.DarkMode=false;c.ApplyLook();
+        if(ink.Color==night)throw new Exception("Light mode");
+        c.prefs.DarkMode=true;c.ApplyLook();
+        if(ink.Color!=night)throw new Exception("Dark mode");
+        c.Reveal();
+        if(SystemParameters.ClientAreaAnimation && !(c.sheet.RenderTransform is TransformGroup))throw new Exception("Reveal");
         c.Quick();
         if(!c.side.Children.OfType<Slider>().Any())throw new Exception("Quick controls");
         c.Personalize();
-        if(c.side.Children.Count!=8)throw new Exception("Options");
+        if(c.side.Children.Count!=9)throw new Exception("Options");
         c.SetIsland(true);
         if(c.island.Width!=354)throw new Exception("Music");
         c.SetIsland(false);
@@ -107,6 +115,7 @@ partial class Lumi
     public class Preferences
     {
         public bool HideIsland { get; set; }
+        public bool DarkMode { get; set; }
         public bool LightGlass { get; set; }
         public bool NoFiles { get; set; }
         public bool WindowsKey { get; set; }

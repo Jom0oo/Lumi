@@ -70,7 +70,7 @@ partial class Lumi
         foreach(var panel in new[]{mainPanel,brief})
         {
             var layers=(Grid)panel.Child;
-            layers.Children[0].Opacity=prefs.LightGlass ? .72 : 1;
+            layers.Children[0].Opacity=prefs.LightGlass ? .82 : 1;
         }
         UpdateIsland();
     }
@@ -97,7 +97,7 @@ partial class Lumi
         var line=new Canvas();
         Put(line,T(title,14),13,10);
         var trackSwitch=new Border{Width=39,Height=23,CornerRadius=new CornerRadius(12),
-            Background=B(on?"#35B978":"#54FFFFFF"),
+            Background=B(on?"#35B978":"#53506177"),
             Child=new Border{Width=19,Height=19,Margin=new Thickness(2),CornerRadius=new CornerRadius(10),
                 Background=Brushes.White,HorizontalAlignment=on?HorizontalAlignment.Right:HorizontalAlignment.Left}};
         Put(line,trackSwitch,228,8);

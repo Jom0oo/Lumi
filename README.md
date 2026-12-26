@@ -1,10 +1,14 @@
-# Lumi · 0.5.0 Beta
+# Lumi · 0.6.0 Beta
 
 Lumi is a compact Windows launcher that opens from the top of your screen. Press the Windows key or Ctrl + Space, type an app name and press Enter to launch the first match. Press Esc to clear the search or close the panel. The interface is currently in German.
 
-[Download Lumi for Windows x64](https://github.com/Jom0oo/Lumi/releases/tag/v0.5.0-beta) · [All releases](https://github.com/Jom0oo/Lumi/releases)
+[Download Lumi for Windows x64](https://github.com/Jom0oo/Lumi/releases/tag/v0.6.0-beta) · [All releases](https://github.com/Jom0oo/Lumi/releases)
 
-## What's new in 0.5.0
+## What's new in 0.6.0
+
+A light translucent dashboard with a new Favorites sidebar, larger app icons and matching search, media, mail and control surfaces. Use the colored buttons to hide Lumi (red), return to Overview (yellow) or open Control Center (green). Downloads, Documents and Desktop open through Windows.
+
+## Features
 
 - **Dynamic Island** shows the current Windows media session with artwork, play/pause and skip buttons. Click the title to open Lumi. The compact view checks for media every four seconds when enabled.
 - **Kontrollzentrum** controls volume and supported built-in display brightness. Tiles open Wi-Fi, Bluetooth, sound, display, Windows settings and Task Manager. Unsupported displays get a settings shortcut.

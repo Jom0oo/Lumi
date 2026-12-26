@@ -26,7 +26,7 @@ partial class Lumi : Window {
  static Brush B(string s){
  Brush b;if(!brushes.TryGetValue(s,out b)){b=(Brush)new BrushConverter().ConvertFromString(s);b.Freeze();brushes[s]=b;}return b;}
  static TextBlock T(string s,double size,string color="#FAFAFA"){
- return new TextBlock{Text=s,FontSize=size,Foreground=B(color),VerticalAlignment=VerticalAlignment.Center,TextTrimming=TextTrimming.CharacterEllipsis};}
+ return new TextBlock{Text=s,FontSize=size,Foreground=B(color=="#FAFAFA"?"#192330":color=="#AEE1FF"?"#2467CD":"#425365"),VerticalAlignment=VerticalAlignment.Center,TextTrimming=TextTrimming.CharacterEllipsis};}
  static StackPanel Row(){return new StackPanel{Orientation=Orientation.Horizontal};}
  static void Put(Panel p,UIElement e,double x,double y){Canvas.SetLeft(e,x);Canvas.SetTop(e,y);p.Children.Add(e);}
  static Border Glass(UIElement child,double w,double h){
@@ -34,12 +34,12 @@ partial class Lumi : Window {
  static Border Button(string text,double w,Action action,string tip){
  var label=T(text,16);label.HorizontalAlignment=HorizontalAlignment.Center;
  var b=Glass(label,w,46);b.Effect=null;b.CornerRadius=new CornerRadius(11);b.Margin=new Thickness(4);b.ToolTip=tip;b.Cursor=Cursors.Hand;
- b.Background=B("#1BFFFFFF");b.BorderBrush=B("#26FFFFFF");
- b.MouseEnter+=(s,e)=>b.Background=B("#24FFFFFF");b.MouseLeave+=(s,e)=>b.Background=B("#12FFFFFF");
+ b.Background=B("#4CFFFFFF");b.BorderBrush=B("#8FFFFFFF");
+ b.MouseEnter+=(s,e)=>b.Background=B("#A0FFFFFF");b.MouseLeave+=(s,e)=>b.Background=B("#48FFFFFF");
  b.MouseLeftButtonUp+=(s,e)=>action();return b;}
  Canvas scene=new Canvas{Width=1390,Height=470,ClipToBounds=true};
  TextBlock time=T("",32),date=T("",14),cpu=T("",13),ram=T("",13),hint=T("STRG + LEERTASTE",13,"#A6DDED");
- TextBox search=new TextBox{Width=388,FontSize=17,Background=Brushes.Transparent,BorderThickness=new Thickness(0),Foreground=Brushes.White,CaretBrush=Brushes.White};
+ TextBox search=new TextBox{Width=388,FontSize=17,Background=Brushes.Transparent,BorderThickness=new Thickness(0),Foreground=B("#152333"),CaretBrush=B("#245DC7")};
  StackPanel results=new StackPanel();
  Border popup,brief,mainPanel; UIElement[] dashboardItems;
  Dictionary<string,string> apps=new Dictionary<string,string>(StringComparer.CurrentCultureIgnoreCase){
@@ -64,7 +64,7 @@ partial class Lumi : Window {
  Border Tile(string name,string path,bool small){
  var b=Button("",small?79:598,()=>Launch(path),name);b.Height=small?70:44;b.Background=Brushes.Transparent;b.BorderBrush=Brushes.Transparent;b.MouseLeave+=(s,e)=>b.Background=Brushes.Transparent;
  var p=Row();if(small)p.Orientation=Orientation.Vertical;p.VerticalAlignment=VerticalAlignment.Center;
- var icon=IconFor(path);int sz=small?30:24;
+ var icon=IconFor(path);int sz=small?36:24;
  if(icon!=null)p.Children.Add(new Image{Source=icon,Height=sz,Width=sz,Margin=new Thickness(10,0,10,0)});
  else p.Children.Add(T("  ◇  ",19));
  var label=T(small?name.Replace(" Games Launcher","").Replace(" Player",""):name,small?12:16);
@@ -72,7 +72,7 @@ partial class Lumi : Window {
  p.Children.Add(label);b.Child=p;
  var cm=new ContextMenu();var mi=new MenuItem{Header=small?"Aus Leiste entfernen":"Zur Leiste hinzufügen"};
  mi.Click+=(s,e)=>{if(small)Unpin(path);else Pin(name,path);};cm.Items.Add(mi);b.ContextMenu=cm;return b;}
- TextBlock battery=T("Akku nicht verfügbar",14,"#DDDDDD");
+ TextBlock battery=T("Akku nicht verfügbar",14,"#455466");
  bool busy;readonly Stopwatch phoneAge=new Stopwatch();
  TextBlock song=T("Spotify",15),artist=T("Keine Wiedergabe",13,"#E2E2E2");
  bool reading;string coverKey;Border island;
@@ -148,9 +148,9 @@ partial class Lumi : Window {
  }catch(Exception e){Log(e);}finally{syncing=false;fetchingVolume=false;}}
  const string SliderXaml=@"<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='Slider'>
 <Track x:Name='PART_Track'>
-<Track.DecreaseRepeatButton><RepeatButton Command='Slider.DecreaseLarge' Focusable='False'><RepeatButton.Template><ControlTemplate TargetType='RepeatButton'><Grid Background='Transparent'><Border Height='4' CornerRadius='2' Background='#F1F6FF'/></Grid></ControlTemplate></RepeatButton.Template></RepeatButton></Track.DecreaseRepeatButton>
-<Track.Thumb><Thumb><Thumb.Template><ControlTemplate TargetType='Thumb'><Grid Width='20' Height='20'><Ellipse Fill='#454545' Stroke='#22FFFFFF'/><Ellipse Width='11' Height='11' Fill='#F1F6FF'/></Grid></ControlTemplate></Thumb.Template></Thumb></Track.Thumb>
-<Track.IncreaseRepeatButton><RepeatButton Command='Slider.IncreaseLarge' Focusable='False'><RepeatButton.Template><ControlTemplate TargetType='RepeatButton'><Grid Background='Transparent'><Border Height='4' CornerRadius='2' Background='#47FFFFFF'/></Grid></ControlTemplate></RepeatButton.Template></RepeatButton></Track.IncreaseRepeatButton>
+<Track.DecreaseRepeatButton><RepeatButton Command='Slider.DecreaseLarge' Focusable='False'><RepeatButton.Template><ControlTemplate TargetType='RepeatButton'><Grid Background='Transparent'><Border Height='4' CornerRadius='2' Background='#4582F2'/></Grid></ControlTemplate></RepeatButton.Template></RepeatButton></Track.DecreaseRepeatButton>
+<Track.Thumb><Thumb><Thumb.Template><ControlTemplate TargetType='Thumb'><Grid Width='20' Height='20'><Ellipse Fill='#FFFFFF' Stroke='#22FFFFFF'/><Ellipse Width='11' Height='11' Fill='#4582F2'/></Grid></ControlTemplate></Thumb.Template></Thumb></Track.Thumb>
+<Track.IncreaseRepeatButton><RepeatButton Command='Slider.IncreaseLarge' Focusable='False'><RepeatButton.Template><ControlTemplate TargetType='RepeatButton'><Grid Background='Transparent'><Border Height='4' CornerRadius='2' Background='#29203551'/></Grid></ControlTemplate></RepeatButton.Template></RepeatButton></Track.IncreaseRepeatButton>
 </Track></ControlTemplate>";
  StackPanel dock=Row();
  void Pin(string name,string path){var l=Favs();if(l.Any(x=>x[1]==path))return;if(l.Count>=6){hint.Text="Leiste ist voll";return;}l.Add(new[]{name,path});Save(l);}
@@ -209,17 +209,17 @@ partial class Lumi : Window {
  if(!open)return;
  Tick();Phone();
  if(!mediaAge.IsRunning||mediaAge.ElapsedMilliseconds>=1950){mediaAge.Restart();Music();}}
- void HidePanel(){open=false;live.Stop();side.Children.Clear();currentList=null;account=null;mailActive=false;search.Clear();brief.Visibility=Visibility.Collapsed;Keyboard.ClearFocus();sheet.Visibility=Visibility.Hidden;island.Background=B("#C4272729");}
+ void HidePanel(){open=false;live.Stop();side.Children.Clear();currentList=null;account=null;mailActive=false;search.Clear();brief.Visibility=Visibility.Collapsed;Keyboard.ClearFocus();sheet.Visibility=Visibility.Hidden;island.Background=B("#EBE6F2FA");}
  void ShowPanel(){
  if(open){Activate();search.Focus();search.SelectAll();return;}
- open=true;WindowState=WindowState.Normal;sheet.Visibility=Visibility.Visible;island.Background=B("#BF585F68");Activate();search.Focus();search.SelectAll();
+ open=true;WindowState=WindowState.Normal;sheet.Visibility=Visibility.Visible;island.Background=B("#F5EBF6FF");Activate();search.Focus();search.SelectAll();
  // Present the panel before touching audio, media sessions or Phone Link.
  live.Start();
  Dispatcher.BeginInvoke(DispatcherPriority.Background,new Action(()=>{if(open){ReadVolume();RefreshWidgets();}}));}
  void Filter(){
  if(brief!=null)brief.Visibility=Visibility.Collapsed;results.Children.Clear();first=null;var q=search.Text.Trim();
  Matches(q); foreach(var item in dashboardItems)item.Visibility=q.Length==0?Visibility.Visible:Visibility.Collapsed;
- mainPanel.Height=q.Length==0?362:137+55*results.Children.Count;
+ mainPanel.Height=362;
  popup.Visibility=q.Length==0?Visibility.Collapsed:Visibility.Visible;}
  readonly long[] mem=new long[8]; DateTime lastClock; void Tick(){
  var now=DateTime.Now;if(now.Minute!=lastClock.Minute||now.Hour!=lastClock.Hour||now.Date!=lastClock.Date)time.Text=now.ToString("HH:mm");if(now.Date!=lastClock.Date)date.Text=now.ToString("dddd, d. MMMM",CultureInfo.GetCultureInfo("de-DE"));lastClock=now;
@@ -237,10 +237,10 @@ partial class Lumi : Window {
  if(File.Exists(@"C:\Program Files\Google\Chrome\Application\chrome.exe"))apps["Chrome"]=@"C:\Program Files\Google\Chrome\Application\chrome.exe";
 
  var cap=new Canvas{Background=Brushes.Transparent};
- island=Glass(cap,46,13);island.Background=B("#C4272729");island.CornerRadius=new CornerRadius(0,0,7,7);island.BorderBrush=B("#35FFFFFF");island.Cursor=Cursors.Hand;island.Effect=new System.Windows.Media.Effects.DropShadowEffect{BlurRadius=10,ShadowDepth=2,Opacity=.38};
- var dots=new System.Windows.Shapes.Path{Data=Geometry.Parse("M0,0 h5 v5 h-5 Z M7,0 h5 v5 h-5 Z M0,7 h5 v5 h-5 Z M7,7 h5 v5 h-5 Z"),Fill=B("#EEEEEE")};
+ island=Glass(cap,46,13);island.Background=B("#EBE6F2FA");island.CornerRadius=new CornerRadius(0,0,7,7);island.BorderBrush=B("#35FFFFFF");island.Cursor=Cursors.Hand;island.Effect=new System.Windows.Media.Effects.DropShadowEffect{BlurRadius=10,ShadowDepth=2,Opacity=.38};
+ var dots=new System.Windows.Shapes.Path{Data=Geometry.Parse("M0,0 h5 v5 h-5 Z M7,0 h5 v5 h-5 Z M0,7 h5 v5 h-5 Z M7,7 h5 v5 h-5 Z"),Fill=B("#20354A")};
  dots.RenderTransform=new ScaleTransform(.6,.6);Put(cap,dots,19,2);
- island.MouseLeftButtonUp+=(s,e)=>Toggle();island.MouseEnter+=(s,e)=>island.Background=B("#FF343434");island.MouseLeave+=(s,e)=>island.Background=B(open?"#BF585F68":"#C4272729");
+ island.MouseLeftButtonUp+=(s,e)=>Toggle();island.MouseEnter+=(s,e)=>island.Background=B("#FFF7FBFF");island.MouseLeave+=(s,e)=>island.Background=B(open?"#F5EBF6FF":"#EBE6F2FA");
  var menu=new ContextMenu();var quit=new MenuItem{Header="LUMI beenden"};quit.Click+=(s,e)=>Close();menu.Items.Add(quit);
  var winKey=new MenuItem{Header="Windows-Taste öffnet Lumi",IsCheckable=true};menu.Items.Add(winKey);
  winKey.Checked+=(s,e)=>{prefs.WindowsKey=true;Persist();callback=OnKey;hook=SetWindowsHookEx(13,callback,GetModuleHandle(null),0);};
@@ -248,25 +248,25 @@ partial class Lumi : Window {
  autoMail.Click+=(s,e)=>{prefs.AutoMail=autoMail.IsChecked;Persist();Poll();};menu.Items.Add(autoMail);
  var limits=new MenuItem{Header="Codex-Limits anzeigen"};limits.Click+=(s,e)=>Dispatcher.BeginInvoke(new Action(Limits));menu.Items.Add(limits);
  var folderItem=new MenuItem{Header="Einstellungsordner öffnen"};folderItem.Click+=(s,e)=>Launch(data);menu.Items.Add(folderItem);island.ContextMenu=menu;
- Put(scene,island,672,0);Put(scene,sheet,340,62);
+ Put(scene,island,672,0);Put(scene,sheet,434,62);
  var body=new Canvas{Background=Brushes.Transparent};
- mainPanel=Surface(body,650,false);Put(sheet,mainPanel,30,2);
+ mainPanel=Surface(body,838,false);Put(sheet,mainPanel,-158,2);Navigation(body);
  var head=new Canvas{Width=526,Height=64,Background=Brushes.Transparent};
  Put(body,head,0,0);
- time.FontWeight=FontWeights.Light;Put(head,time,26,10);Put(head,date,125,24);date.Foreground=B("#DADADA");
+ time.FontWeight=FontWeights.Light;time.FontSize=21;time.FontWeight=FontWeights.SemiBold;Put(head,time,561,17);date.Width=285;date.TextAlignment=TextAlignment.Right;Put(head,date,261,23);date.Foreground=B("#415066");
  Action<Canvas,string,double,Action,string,double> chip=(host,title,x,act,tip,w)=>{var b=Button(title,w,act,tip);b.Height=29;b.Background=Brushes.Transparent;b.BorderBrush=Brushes.Transparent;b.MouseLeave+=(s,e)=>b.Background=Brushes.Transparent;((TextBlock)b.Child).FontSize=13;Put(host,b,x,13);};
- chip(body,"Kontrollzentrum",342,Quick,"Schnellzugriff",140);
- chip(body,"Einstellungen",485,Personalize,"Lumi anpassen",130);
- var bar=new Canvas();var field=Glass(bar,606,46);field.Effect=null;field.Background=Fade(90,"#410D0E11","#27121419");field.BorderBrush=Fade(85,"#30FFFFFF","#55FFFFFF");field.CornerRadius=new CornerRadius(13);Put(body,field,21,65);
- var lens=new System.Windows.Shapes.Path{Data=Geometry.Parse("M 14,8 A 6,6 0 1 1 2,8 A 6,6 0 1 1 14,8 M 12,12 L 18,18"),Stroke=B("#F3F4F6"),StrokeThickness=1.6};Put(bar,lens,14,12);
+ var heading=T("Übersicht",21);heading.FontWeight=FontWeights.SemiBold;Put(head,heading,24,17);
+
+ var bar=new Canvas();var field=Glass(bar,606,46);field.Effect=null;field.Background=Fade(90,"#A8FFFFFF","#50FFFFFF");field.BorderBrush=Fade(85,"#30FFFFFF","#55FFFFFF");field.CornerRadius=new CornerRadius(13);Put(body,field,21,65);
+ var lens=new System.Windows.Shapes.Path{Data=Geometry.Parse("M 14,8 A 6,6 0 1 1 2,8 A 6,6 0 1 1 14,8 M 12,12 L 18,18"),Stroke=B("#415066"),StrokeThickness=1.6};Put(bar,lens,14,12);
  var placeholder=T("Apps, Dateien, Einstellungen oder Rechnung",15,"#E2E2E2");placeholder.IsHitTestVisible=false;
- search.FontSize=15;Put(bar,placeholder,45,11);Put(bar,search,43,10);Put(bar,hint,467,13);hint.Text="Strg  +  Leertaste";hint.Foreground=B("#DDDDDD");
+ search.FontSize=15;Put(bar,placeholder,45,11);Put(bar,search,43,10);Put(bar,hint,467,13);hint.Text="Strg  +  Leertaste";hint.Foreground=B("#455466");
  bar.Background=Brushes.Transparent;bar.MouseLeftButtonDown+=(s,e)=>search.Focus();
  apps["YouTube"]="https://www.youtube.com";FillDock();
  Put(body,dock,19,117);
- brief=Surface(side,326,true);Put(sheet,brief,692,2);brief.Visibility=Visibility.Collapsed;
+ brief=Surface(side,326,true);brief.IsVisibleChanged+=(s,e)=>{Canvas.SetLeft(sheet,brief.IsVisible?265:434);if(!brief.IsVisible)selectNav("Übersicht");};Put(sheet,brief,692,2);brief.Visibility=Visibility.Collapsed;
  var foot=new Canvas{Height=53,Width=606};Put(body,foot,21,195);
- Put(foot,new Border{Background=B("#30FFFFFF"),Height=1,Width=606},0,0);
+ Put(foot,new Border{Background=B("#2021384A"),Height=1,Width=606},0,0);
  chip(foot,"E-Mails  ›",0,Mail,"Posteingang öffnen",78);
  mailText=(TextBlock)((Border)foot.Children[foot.Children.Count-1]).Child;
  var phone=new Canvas{Background=Brushes.Transparent,Cursor=Cursors.Hand,ToolTip="Smartphone-Link öffnen"};
@@ -274,7 +274,7 @@ partial class Lumi : Window {
  phone.Width=182;phone.Height=40;Put(foot,phone,102,9);Put(phone,T("iPhone",13),0,12);battery.FontSize=12;Put(phone,battery,49,13);
  Put(foot,T("CPU",11,"#E2E2E2"),290,23);Put(foot,cpu,320,20);Put(foot,T("RAM",11,"#E2E2E2"),374,23);Put(foot,ram,405,20);
  var player=new Canvas{Width=606,Height=57};Put(body,player,21,249);
- Put(player,new Border{Background=B("#30FFFFFF"),Height=1,Width=606},0,0);
+ Put(player,new Border{Background=B("#2021384A"),Height=1,Width=606},0,0);
  cover.MouseLeftButtonUp+=(s,e)=>Launch(Get("Spotify"));Put(player,cover,6,10);
  song.Width=artist.Width=395;song.FontWeight=FontWeights.SemiBold;Put(player,song,55,8);Put(player,artist,55,30);
  int pos=468;foreach(var pair in new[]{Tuple.Create("◀◀",177,"Zurück"),Tuple.Create("▶ Ⅱ",179,"Play / Pause"),Tuple.Create("▶▶",176,"Weiter")}){byte code=(byte)pair.Item2;chip(player,pair.Item1,pos,()=>Media(code),pair.Item3,37);pos+=45;}
@@ -282,13 +282,13 @@ partial class Lumi : Window {
  volume.ValueChanged+=(s,e)=>SetVolume();
  volume.Template=(ControlTemplate)System.Windows.Markup.XamlReader.Parse(SliderXaml);volume.Width=510;volume.Height=24;
  var sound=new Canvas{Width=606,Height=46};Put(body,sound,21,310);
- Put(sound,new Border{Background=B("#30FFFFFF"),Height=1,Width=606},0,0);
+ Put(sound,new Border{Background=B("#2021384A"),Height=1,Width=606},0,0);
  var speaker=T("\uE767",17);speaker.FontFamily=new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets");speaker.Cursor=Cursors.Hand;speaker.Background=Brushes.Transparent;
  double before=50;speaker.MouseLeftButtonUp+=(s,e)=>{if(volume.Value>0){before=volume.Value;volume.Value=0;}else volume.Value=before;};
- var percent=T("",13,"#DADADA");volume.ValueChanged+=(s,e)=>percent.Text=volume.Value.ToString("0");
+ var percent=T("",13,"#415066");volume.ValueChanged+=(s,e)=>percent.Text=volume.Value.ToString("0");
  Put(sound,speaker,12,14);Put(sound,volume,48,11);Put(sound,percent,572,14);
  dashboardItems=new UIElement[]{dock,foot,player,sound};popup=new Border{Child=results,Width=606};Put(body,popup,21,119);Filter();
- search.TextChanged+=(s,e)=>{placeholder.Visibility=search.Text.Length==0?Visibility.Visible:Visibility.Hidden;Filter();};
+ search.TextChanged+=(s,e)=>{heading.Text=search.Text.Length==0?"Übersicht":"Suche";placeholder.Visibility=search.Text.Length==0?Visibility.Visible:Visibility.Hidden;Filter();};
  PreviewKeyDown+=(s,e)=>{if(e.Key==Key.Escape){if(search.Text.Length>0)search.Clear();else if(brief.IsVisible)brief.Visibility=Visibility.Collapsed;else HidePanel();}if(e.Key==Key.Enter && search.IsKeyboardFocused){if(answer!=null)CopyAnswer();else if(first!=null)Launch(first);e.Handled=true;}};
  foreach(var folder in new[]{Environment.SpecialFolder.Programs,Environment.SpecialFolder.CommonPrograms})try{foreach(var file in Directory.EnumerateFiles(Environment.GetFolderPath(folder),"*.lnk",SearchOption.AllDirectories)){var name=Path.GetFileNameWithoutExtension(file);if(!Regex.IsMatch(name,"Uninstall|Deinstall",RegexOptions.IgnoreCase)&&!apps.ContainsKey(name))apps.Add(name,file);}}catch(IOException){}catch(UnauthorizedAccessException){}
  SourceInitialized+=(s,e)=>{var h=new WindowInteropHelper(this).Handle;if(!RegisterHotKey(h,1,0x4002,32))hint.Text="Kürzel belegt";else HwndSource.FromHwnd(h).AddHook(Hook);};

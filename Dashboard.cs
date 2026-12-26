@@ -43,7 +43,7 @@ partial class Lumi
         c.search.Text="a";
         if(c.results.Children.Count!=4||c.dock.Visibility!=Visibility.Collapsed||c.popup.Background!=null)throw new Exception("Search surface");
         c.search.Text="WLAN";
-        if(c.results.Children.Count!=1||c.mainPanel.Height!=192)throw new Exception("Single result");
+        if(c.results.Children.Count!=1||c.mainPanel.Height!=362)throw new Exception("Single result");
         c.search.Text="no-match-7863210";
         if(c.first!=null)throw new Exception("No matches");
         c.search.Clear();
@@ -250,7 +250,7 @@ partial class Lumi
         search.Clear();
         side.Children.Clear();
         brief.Visibility = Visibility.Visible;
-        var h = T(title, 18);
+        selectNav(title=="Lumi anpassen"?"Einstellungen":title); var h = T(title, 18);
         h.FontWeight = FontWeights.SemiBold;
         Put(side, h, 18, 17);
         Put(side, Mini("×", 30, () =>
@@ -279,7 +279,7 @@ partial class Lumi
         t.MaxHeight = 54;
         t.Margin = new Thickness(0, 3, 0, 5);
         row.Children.Add(t);
-        row.Children.Add(new Border { Height = 1, Background = B("#20FFFFFF") });
+        row.Children.Add(new Border { Height = 1, Background = B("#23293B50") });
         row.MouseLeftButtonUp += (s, e) => Launch(url);
         var tile = new Border { Child=row, CornerRadius=new CornerRadius(10), Background=Brushes.Transparent, Padding=new Thickness(3,0,3,0) };
         tile.MouseEnter+=(s,e)=>tile.Background=B("#13FFFFFF");

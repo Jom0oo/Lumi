@@ -28,6 +28,14 @@ partial class Lumi
         var c = new Lumi();
         if (c.Favs().Count != 0)
             throw new Exception("Remove");
+        c.search.Text="a";
+        if(c.results.Children.Count!=4||c.dock.Visibility!=Visibility.Collapsed||c.popup.Background!=null)throw new Exception("Search surface");
+        c.search.Text="WLAN";
+        if(c.results.Children.Count!=1||c.mainPanel.Height!=192)throw new Exception("Single result");
+        c.search.Text="no-match-7863210";
+        if(c.first!=null)throw new Exception("No matches");
+        c.search.Clear();
+        if(c.mainPanel.Height!=362||c.dock.Visibility!=Visibility.Visible)throw new Exception("Restore");
         c.Mail();
         if (Canvas.GetLeft(c.brief) < 680)
             throw new Exception("Panel");
@@ -36,6 +44,16 @@ partial class Lumi
         c.Mail();
         if (!c.side.Children.OfType<TextBlock>().Any(x => x.Text == "Wichtige E-Mails"))
             throw new Exception("Summary");
+        var testList=new StackPanel();
+        for(int i=0;i<20;i++)testList.Children.Add(T("Nachricht "+i,16));
+        var viewer=MailViewer(testList);
+        viewer.Measure(new Size(297,225));viewer.Arrange(new Rect(0,0,297,225));viewer.UpdateLayout();
+        var bar=(System.Windows.Controls.Primitives.ScrollBar)viewer.Template.FindName("PART_VerticalScrollBar",viewer);
+        bar.ApplyTemplate();
+        var track=(System.Windows.Controls.Primitives.Track)bar.Template.FindName("PART_Track",bar);
+        if(track==null||bar.Width!=15||viewer.ScrollableHeight<=0)throw new Exception("Glass scrollbar");
+        viewer.ScrollToEnd(); viewer.UpdateLayout();
+        if(viewer.VerticalOffset<=0)throw new Exception("Scroll offset");
         Console.WriteLine("OK: settings, pin/unpin, Gmail setup, right summary");
     }
 
@@ -164,7 +182,7 @@ partial class Lumi
         h.Width = 254;
         row.ToolTip = title + Environment.NewLine + body;
         row.Children.Add(h);
-        var t = T(body, 13, "#CACACA");
+        var t = T(body, 13, "#E5E5E5");
         t.Width = 254;
         t.TextWrapping = TextWrapping.Wrap;
         t.MaxHeight = 54;
@@ -172,13 +190,16 @@ partial class Lumi
         row.Children.Add(t);
         row.Children.Add(new Border { Height = 1, Background = B("#20FFFFFF") });
         row.MouseLeftButtonUp += (s, e) => Launch(url);
-        list.Children.Add(row);
+        var tile = new Border { Child=row, CornerRadius=new CornerRadius(10), Background=Brushes.Transparent, Padding=new Thickness(3,0,3,0) };
+        tile.MouseEnter+=(s,e)=>tile.Background=B("#13FFFFFF");
+        tile.MouseLeave+=(s,e)=>tile.Background=Brushes.Transparent;
+        list.Children.Add(tile);
     }
 
     StackPanel MailList()
     {
         var list = new StackPanel();
-        Put(side, new ScrollViewer { Content = list, Height = 221, Width = 286, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled }, 14, 79);
+        Put(side, MailViewer(list), 14, 75);
         return list;
     }
 
@@ -209,7 +230,7 @@ partial class Lumi
             var acc = Path.Combine(Path.GetDirectoryName(path), "lumi-mail.txt");
             string user = File.Exists(acc) ? File.ReadAllText(acc).Trim() : "";
             string prefix = "https://mail.google.com/mail/u/?authuser=" + Uri.EscapeDataString(user) + "#";
-            Put(side, T(lines.Length == 0 ? "Keine Daten" : lines[0], 12, "#BBBBBB"), 18, 50);
+            Put(side, T(lines.Length == 0 ? "Keine Daten" : lines[0], 12, "#DDDDDD"), 18, 50);
             foreach (var line in lines.Skip(1))
             {
                 var f = line.Split('|');
@@ -296,7 +317,7 @@ partial class Lumi
         currentList = MailList();
         if (!gmail.Connected)
         {
-            Put(side, T("Gmail  ·  Nur lesen", 13, "#BBBBBB"), 18, 52);
+            Put(side, T("Gmail  ·  Nur lesen", 13, "#DDDDDD"), 18, 52);
             var intro = T("Wähle deine Google-OAuth-Datei und melde dich im Browser an. Lumi speichert den Zugang geschützt in deinem Windows-Profil.", 14);
             intro.Width = 260;
             intro.TextWrapping = TextWrapping.Wrap;

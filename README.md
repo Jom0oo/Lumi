@@ -1,8 +1,12 @@
-# Lumi · 0.2.0 Beta
+# Lumi · 0.3.0 Beta
 
 Ein kompakter Windows-Launcher für den oberen Bildschirmrand. Öffne ihn mit der Windows-Taste oder Strg + Leertaste. Mit Esc schließt du die Suche und die Seitenleiste.
 
 [Versionen und Download](https://github.com/Jom0oo/Lumi/releases)
+
+## Neu in 0.3.0
+
+Dashboard, App-Suche und Posteingang verwenden halbtransparente Flächen und feine Lichtkanten. Die Suche passt ihre Höhe an die Trefferzahl an. Der erste Treffer ist hervorgehoben und öffnet sich mit Enter. Der schmale Mail-Scrollbalken wird beim Darüberfahren breiter.
 
 ## Einstieg
 

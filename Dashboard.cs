@@ -1,0 +1,544 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Diagnostics;
+using System.Collections.Generic;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Web.Script.Serialization;
+
+partial class Lumi
+{
+    static void SelfTest()
+    {
+        data = Path.Combine(Path.GetTempPath(), "Lumi-test-" + Guid.NewGuid().ToString("N"));
+        settingsFile = Path.Combine(data, "settings.json");
+        Directory.CreateDirectory(data);
+        File.WriteAllText(settingsFile, "{}");
+        var a = new Lumi();
+        a.prefs.WindowsKey = false;
+        a.prefs.AutoMail = false;
+        a.Pin("Editor", "notepad.exe");
+        var b = new Lumi();
+        if (b.prefs.WindowsKey || b.prefs.AutoMail || b.Favs().Count != 1)
+            throw new Exception("Save");
+        b.Unpin("notepad.exe");
+        var c = new Lumi();
+        if (c.Favs().Count != 0)
+            throw new Exception("Remove");
+        c.Mail();
+        if (Canvas.GetLeft(c.brief) < 680)
+            throw new Exception("Panel");
+        File.WriteAllLines(Path.Combine(data, "briefing.txt"), new[] { "Test", "id|Test|Text" });
+        c.brief.Visibility = Visibility.Collapsed;
+        c.Mail();
+        if (!c.side.Children.OfType<TextBlock>().Any(x => x.Text == "Wichtige E-Mails"))
+            throw new Exception("Summary");
+        Console.WriteLine("OK: settings, pin/unpin, Gmail setup, right summary");
+    }
+
+    static string data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Lumi");
+    static string settingsFile = Path.Combine(data, "settings.json");
+    public class Preferences
+    {
+        public bool WindowsKey { get; set; }
+        public bool AutoMail { get; set; }
+        public List<string[]> Favorites { get; set; }
+
+        public Preferences()
+        {
+            WindowsKey = true;
+            AutoMail = true;
+            Favorites = new List<string[]>();
+        }
+    }
+
+    Preferences prefs = new Preferences();
+    void Restore()
+    {
+        Directory.CreateDirectory(data);
+        foreach (var f in new[]
+        {
+            settingsFile,
+            settingsFile + ".bak"
+        }
+
+        )
+        {
+            if (!File.Exists(f))
+                continue;
+            try
+            {
+                var saved = new JavaScriptSerializer().Deserialize<Preferences>(File.ReadAllText(f));
+                if (saved == null || saved.Favorites == null || saved.Favorites.Any(a => a == null || a.Length != 2 || a.Any(String.IsNullOrWhiteSpace)))
+                    continue;
+                prefs = saved;
+                return;
+            }
+            catch (Exception e)
+            {
+                Log(e);
+            }
+        }
+
+        var legacy = Path.Combine(root, "meine-apps.txt");
+        if (File.Exists(legacy))
+            prefs.Favorites = File.ReadAllLines(legacy).Select(line => line.Split('|')).Where(x => x.Length == 2).Take(6).ToList();
+        Persist();
+    }
+
+    void Persist()
+    {
+        try
+        {
+            string tmp = settingsFile + ".tmp";
+            File.WriteAllText(tmp, new JavaScriptSerializer().Serialize(prefs));
+            if (File.Exists(settingsFile))
+                File.Replace(tmp, settingsFile, settingsFile + ".bak");
+            else
+                File.Move(tmp, settingsFile);
+        }
+        catch (Exception e)
+        {
+            Log(e);
+            hint.Text = "Speichern fehlgeschlagen";
+        }
+    }
+
+    List<string[]> Favs()
+    {
+        return prefs.Favorites.ToList();
+    }
+
+    void Save(List<string[]> values)
+    {
+        prefs.Favorites = values;
+        Persist();
+        FillDock();
+    }
+
+    Canvas side = new Canvas();
+    bool dialog, loading, mailActive, latest;
+    Gmail gmail = new Gmail(Path.Combine(data, "gmail.bin"));
+    TextBlock mailText;
+    Gmail.Page cached;
+    string status = "";
+    Border Mini(string text, double w, Action action)
+    {
+        var b = Button(text, w, action, text);
+        b.Height = 32;
+        b.CornerRadius = new CornerRadius(8);
+        var t = (TextBlock)b.Child;
+        t.FontSize = 13;
+        t.MaxWidth = w - 10;
+        return b;
+    }
+
+    void Side(string title)
+    {
+        search.Clear();
+        side.Children.Clear();
+        brief.Visibility = Visibility.Visible;
+        var h = T(title, 18);
+        h.FontWeight = FontWeights.SemiBold;
+        Put(side, h, 18, 17);
+        Put(side, Mini("×", 30, () =>
+        {
+            brief.Visibility = Visibility.Collapsed;
+            search.Focus();
+        }), 278, 8);
+    }
+
+    void MailRow(StackPanel list, string title, string body, string url)
+    {
+        var row = new StackPanel
+        {
+            Margin = new Thickness(5, 6, 6, 8),
+            Cursor = Cursors.Hand,
+            Background = Brushes.Transparent
+        };
+        var h = T(title, 14);
+        h.FontWeight = FontWeights.SemiBold;
+        h.Width = 254;
+        row.ToolTip = title + Environment.NewLine + body;
+        row.Children.Add(h);
+        var t = T(body, 13, "#CACACA");
+        t.Width = 254;
+        t.TextWrapping = TextWrapping.Wrap;
+        t.MaxHeight = 54;
+        t.Margin = new Thickness(0, 3, 0, 5);
+        row.Children.Add(t);
+        row.Children.Add(new Border { Height = 1, Background = B("#20FFFFFF") });
+        row.MouseLeftButtonUp += (s, e) => Launch(url);
+        list.Children.Add(row);
+    }
+
+    StackPanel MailList()
+    {
+        var list = new StackPanel();
+        Put(side, new ScrollViewer { Content = list, Height = 221, Width = 286, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled }, 14, 79);
+        return list;
+    }
+
+    void Mail()
+    {
+        if (brief.IsVisible && mailActive)
+        {
+            brief.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        mailActive = true;
+        var path = Path.Combine(data, "briefing.txt");
+        if (!File.Exists(path))
+            path = Path.Combine(root, "briefing.txt");
+        if (gmail.Connected || !File.Exists(path))
+        {
+            Inbox();
+            return;
+        }
+
+        latest = false;
+        Side("Wichtige E-Mails");
+        var list = MailList();
+        try
+        {
+            var lines = File.ReadAllLines(path);
+            var acc = Path.Combine(Path.GetDirectoryName(path), "lumi-mail.txt");
+            string user = File.Exists(acc) ? File.ReadAllText(acc).Trim() : "";
+            string prefix = "https://mail.google.com/mail/u/?authuser=" + Uri.EscapeDataString(user) + "#";
+            Put(side, T(lines.Length == 0 ? "Keine Daten" : lines[0], 12, "#BBBBBB"), 18, 50);
+            foreach (var line in lines.Skip(1))
+            {
+                var f = line.Split('|');
+                if (f.Length >= 2)
+                    MailRow(list, f.Length > 2 ? f[1] : "Hinweis", f.Last(), prefix + "all/" + Uri.EscapeDataString(f[0]));
+            }
+
+            Put(side, Mini("Gmail öffnen", 123, () => Launch(prefix + "inbox")), 12, 310);
+        }
+        catch
+        {
+            list.Children.Add(T("Übersicht nicht lesbar", 14));
+        }
+
+        Put(side, Mini("Live verbinden", 140, Inbox), 150, 310);
+    }
+
+    void Inbox()
+    {
+        ShowMail("");
+    }
+
+    async void LinkGmail()
+    {
+        if (loading)
+            return;
+        dialog = true;
+        var pick = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "Google Desktop OAuth-Client auswählen",
+            Filter = "Desktop OAuth|*.json"
+        };
+        bool ok = pick.ShowDialog(this) == true;
+        dialog = false;
+        if (!ok)
+            return;
+        loading = true;
+        status = "Anmeldung im Browser abschließen";
+        Inbox();
+        try
+        {
+            await gmail.Connect(pick.FileName);
+            status = "";
+        }
+        catch
+        {
+            status = "Anmeldung fehlgeschlagen. JSON prüfen.";
+        }
+        finally
+        {
+            loading = false;
+            if (open && mailActive)
+                Inbox();
+        }
+    }
+
+    void Populate(StackPanel list, Gmail.Page batch)
+    {
+        list.Children.Clear();
+        foreach (var m in batch.messages)
+        {
+            var headers = m.payload == null ? new Gmail.Header[0] : m.payload.headers ?? new Gmail.Header[0];
+            var subject = headers.FirstOrDefault(x => x.name == "Subject");
+            var from = headers.FirstOrDefault(x => x.name == "From");
+            var title = (m.labelIds ?? new string[0]).Contains("UNREAD") ? "●  " : "";
+            title += subject == null ? "Ohne Betreff" : subject.value;
+            var sender = from == null ? "" : from.value.Split('<')[0].Trim(' ', '"');
+            MailRow(list, title, (sender == "" ? "" : sender + " · ") + System.Net.WebUtility.HtmlDecode(m.snippet ?? ""), "https://mail.google.com/mail/u/?authuser=" + Uri.EscapeDataString(gmail.address) + "#all/" + m.id);
+        }
+
+        if (batch.messages.Length == 0)
+            list.Children.Add(T("Posteingang leer", 14));
+        if (!String.IsNullOrEmpty(batch.nextPageToken))
+            list.Children.Add(Mini("Ältere Nachrichten", 245, () => ShowMail(batch.nextPageToken)));
+    }
+
+    StackPanel currentList;
+    TextBlock account;
+    void ShowMail(string page)
+    {
+        mailActive = true;
+        latest = page == "";
+        Side("Posteingang");
+        currentList = MailList();
+        if (!gmail.Connected)
+        {
+            Put(side, T("Gmail  ·  Nur lesen", 13, "#BBBBBB"), 18, 52);
+            var intro = T("Wähle deine Google-OAuth-Datei und melde dich im Browser an. Lumi speichert den Zugang geschützt in deinem Windows-Profil.", 14);
+            intro.Width = 260;
+            intro.TextWrapping = TextWrapping.Wrap;
+            currentList.Children.Add(intro);
+            currentList.Children.Add(Mini("Einrichtung ansehen", 239, () => Launch("https://github.com/Jom0oo/Lumi#gmail")));
+            currentList.Children.Add(Mini("Gmail verbinden", 239, LinkGmail));
+            currentList.Children.Add(T(status, 12));
+            return;
+        }
+
+        account = T("Lade Nachrichten …", 12, "#CCCCCC");
+        account.Width = 273;
+        Put(side, account, 18, 51);
+        if (cached != null && latest)
+            Populate(currentList, cached);
+        Put(side, Mini("Aktualisieren", 124, Inbox), 12, 310);
+        Put(side, Mini("Lokal trennen", 137, () =>
+        {
+            if (loading)
+            {
+                account.Text = "Bitte warte auf den Abruf.";
+                return;
+            }
+
+            try
+            {
+                gmail.Forget();
+                cached = null;
+                mailText.Text = "E-Mails  ›";
+                Inbox();
+            }
+            catch
+            {
+                account.Text = "Trennen fehlgeschlagen";
+            }
+        }), 151, 310);
+        Fetch(page);
+    }
+
+    async void Fetch(string page)
+    {
+        if (loading || !gmail.Connected)
+            return;
+        loading = true;
+        try
+        {
+            var batch = await gmail.Load(page);
+            if (page == "")
+            {
+                cached = batch;
+                int unread = batch.messages.Count(m => (m.labelIds ?? new string[0]).Contains("UNREAD"));
+                mailText.Text = unread == 0 ? "E-Mails  ›" : "Mail · " + unread;
+                mailText.ToolTip = "Ungelesen unter den letzten zehn E-Mails";
+            }
+
+            if (mailActive && latest == (page == "") && currentList != null)
+            {
+                account.Text = gmail.address + "  ·  " + DateTime.Now.ToString("HH:mm");
+                Populate(currentList, batch);
+            }
+        }
+        catch
+        {
+            if (account != null)
+                account.Text = "Abruf fehlgeschlagen · Anmeldung prüfen";
+            mailText.Text = "Mail  !";
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    void Poll()
+    {
+        if (prefs.AutoMail && gmail.Connected && (!open || !brief.IsVisible || !mailActive || latest))
+            Fetch("");
+    }
+
+    TextBlock[] usage =
+    {
+        T("5 Std.   —", 13),
+        T("Woche   —", 13)
+    };
+    Border[] meters = new Border[2];
+    DateTime next;
+    bool pending;
+    void Meter(Canvas host, int index, int x)
+    {
+        Put(host, usage[index], x, 9);
+        Put(host, new Border { Width = 189, Height = 4, Background = B("#494949"), CornerRadius = new CornerRadius(2) }, x, 36);
+        meters[index] = new Border
+        {
+            Width = 0,
+            Height = 4,
+            Background = B(index == 0 ? "#9DDCD3" : "#C5B9F2"),
+            CornerRadius = new CornerRadius(2)
+        };
+        Put(host, meters[index], x, 36);
+    }
+
+    async void Usage()
+    {
+        if (pending || DateTime.UtcNow < next)
+            return;
+        pending = true;
+        try
+        {
+            var values = await System.Threading.Tasks.Task.Run(() => ReadUsage());
+            for (int i = 0; i < 2; i++)
+            {
+                var v = values[i];
+                if (v == null || v.usedPercent == null)
+                    throw new InvalidOperationException();
+                int left = Math.Max(0, Math.Min(100, 100 - v.usedPercent.Value));
+                string label = v.windowDurationMins == 10080 ? "Woche" : v.windowDurationMins == 300 ? "5 Std." : v.windowDurationMins + " Min.";
+                string reset = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddSeconds(v.resetsAt).ToLocalTime().ToString(i == 0 ? "HH:mm" : "dd.MM.");
+                usage[i].Text = label + "   " + left + " % frei   ·   " + reset;
+                usage[i].ToolTip = "Zurücksetzung " + reset;
+                meters[i].Width = 1.89 * left;
+            }
+        }
+        catch
+        {
+            for (int i = 0; i < 2; i++)
+            {
+                usage[i].Text = i == 0 ? "Keine Daten" : "Codex-Anmeldung prüfen";
+                meters[i].Width = 0;
+            }
+        }
+        finally
+        {
+            pending = false;
+            next = DateTime.UtcNow.AddMinutes(2);
+        }
+    }
+
+    class Limit
+    {
+        public int? usedPercent { get; set; }
+        public int windowDurationMins { get; set; }
+        public long resetsAt { get; set; }
+    }
+
+    class Bucket
+    {
+        public Limit primary { get; set; }
+        public Limit secondary { get; set; }
+    }
+
+    class UsageResult
+    {
+        public Bucket rateLimits { get; set; }
+        public Dictionary<string, Bucket> rateLimitsByLimitId { get; set; }
+    }
+
+    class Response
+    {
+        public int? id { get; set; }
+        public UsageResult result { get; set; }
+    }
+
+    static Limit[] ReadUsage()
+    {
+        var cli = Environment.GetEnvironmentVariable("PATH").Split(Path.PathSeparator).Where(Path.IsPathRooted).Select(d => Path.Combine(d, "codex.exe")).FirstOrDefault(File.Exists) ?? "";
+        if (File.Exists(Path.Combine(data, "codex.path")))
+            cli = File.ReadAllText(Path.Combine(data, "codex.path")).Trim();
+        if (cli.StartsWith(root, StringComparison.OrdinalIgnoreCase) || cli.StartsWith(@"\\"))
+            throw new IOException();
+        if (!Path.IsPathRooted(cli) || !File.Exists(cli) || !Path.GetFileName(cli).Equals("codex.exe", StringComparison.OrdinalIgnoreCase))
+            throw new IOException();
+        using (var p = new Process())
+        {
+            p.StartInfo = new ProcessStartInfo(cli, "app-server")
+            {
+                WorkingDirectory = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardInput = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true
+            };
+            p.Start();
+            p.BeginErrorReadLine();
+            try
+            {
+                p.StandardInput.WriteLine("{\"method\":\"initialize\",\"id\":1,\"params\":{\"clientInfo\":{\"name\":\"luma\",\"title\":\"Luma\",\"version\":\"1.0\"}}}");
+                var deadline = Stopwatch.StartNew();
+                while (deadline.ElapsedMilliseconds < 15000)
+                {
+                    var read = p.StandardOutput.ReadLineAsync();
+                    if (!read.Wait(15000) || read.Result == null)
+                        break;
+                    var r = new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<Response>(read.Result);
+                    if (r.id == 1)
+                    {
+                        p.StandardInput.WriteLine("{\"method\":\"initialized\"}");
+                        p.StandardInput.WriteLine("{\"method\":\"account/rateLimits/read\",\"id\":2,\"params\":{}}");
+                    }
+
+                    if (r.id == 2)
+                    {
+                        Bucket b;
+                        if (r.result.rateLimitsByLimitId == null || !r.result.rateLimitsByLimitId.TryGetValue("codex", out b))
+                            b = r.result.rateLimits;
+                        return new[]
+                        {
+                            b.primary,
+                            b.secondary
+                        };
+                    }
+                }
+
+                throw new IOException();
+            }
+            finally
+            {
+                p.StandardInput.Close();
+                if (!p.WaitForExit(800))
+                    p.Kill();
+            }
+        }
+    }
+
+    void Limits()
+    {
+        ShowPanel();
+        mailActive = false;
+        Side("Codex · Verfügbar");
+        var host = new Canvas();
+        Put(side, host, 24, 90);
+        for (int i = 0; i < 2; i++)
+        {
+            if (usage[i].Parent is Canvas)
+                ((Canvas)usage[i].Parent).Children.Remove(usage[i]);
+            Meter(host, i, 0);
+            Canvas.SetTop(usage[i], 9 + 90 * i);
+            Canvas.SetTop(meters[i], 36 + 90 * i);
+            Canvas.SetTop(host.Children[host.Children.Count - 2], 36 + 90 * i);
+        }
+
+        next = DateTime.MinValue;
+        Usage();
+    }
+}

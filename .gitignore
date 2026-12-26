@@ -1,0 +1,15 @@
+*.exe
+*.zip
+*.log
+*.bin
+*.json
+*.bak
+*.tmp
+codex.path
+apps.tsv
+meine-apps.txt
+lumi-mail.txt
+briefing.txt
+.vs/
+obj/
+bin/

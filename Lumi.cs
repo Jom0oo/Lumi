@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -16,7 +16,7 @@ using System.Windows.Input;
 using Windows.Media.Control;
 using System.Windows.Automation;
 using System.Text.RegularExpressions;
-class Lumi : Window {
+partial class Lumi : Window {
  [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr h,int id,uint mod,uint key);
  [DllImport("user32.dll")] static extern void keybd_event(byte k,byte s,uint flags,UIntPtr extra);
  [DllImport("kernel32.dll")] static extern bool GetSystemTimes(out long idle,out long kernel,out long user);
@@ -35,7 +35,7 @@ class Lumi : Window {
  b.Background=B("#1BFFFFFF");b.BorderBrush=B("#26FFFFFF");
  b.MouseEnter+=(s,e)=>b.Background=B("#24FFFFFF");b.MouseLeave+=(s,e)=>b.Background=B("#12FFFFFF");
  b.MouseLeftButtonUp+=(s,e)=>action();return b;}
- Canvas scene=new Canvas{Width=710,Height=630,ClipToBounds=true};
+ Canvas scene=new Canvas{Width=1390,Height=470,ClipToBounds=true};
  TextBlock time=T("",32),date=T("",14),cpu=T("",13),ram=T("",13),hint=T("STRG + LEERTASTE",13,"#A6DDED");
  TextBox search=new TextBox{Width=388,FontSize=17,Background=Brushes.Transparent,BorderThickness=new Thickness(0),Foreground=Brushes.White,CaretBrush=Brushes.White};
  StackPanel results=new StackPanel();
@@ -128,16 +128,14 @@ class Lumi : Window {
 <Track.Thumb><Thumb><Thumb.Template><ControlTemplate TargetType='Thumb'><Grid Width='20' Height='20'><Ellipse Fill='#454545' Stroke='#22FFFFFF'/><Ellipse Width='11' Height='11' Fill='#60CDFF'/></Grid></ControlTemplate></Thumb.Template></Thumb></Track.Thumb>
 <Track.IncreaseRepeatButton><RepeatButton Command='Slider.IncreaseLarge' Focusable='False'><RepeatButton.Template><ControlTemplate TargetType='RepeatButton'><Grid Background='Transparent'><Border Height='4' CornerRadius='2' Background='#77FFFFFF'/></Grid></ControlTemplate></RepeatButton.Template></RepeatButton></Track.IncreaseRepeatButton>
 </Track></ControlTemplate>";
- StackPanel dock=Row();string favFile=Path.Combine(root,"meine-apps.txt");
- List<string[]> Favs(){var l=new List<string[]>();if(File.Exists(favFile))foreach(var line in File.ReadAllLines(favFile)){var x=line.Split('|');if(x.Length==2)l.Add(x);}return l;}
- void Save(List<string[]> l){try{File.WriteAllLines(favFile,l.Select(x=>x[0]+"|"+x[1]).ToArray());}catch(Exception e){Log(e);}FillDock();}
+ StackPanel dock=Row();
  void Pin(string name,string path){var l=Favs();if(l.Any(x=>x[1]==path))return;if(l.Count>=6){hint.Text="Leiste ist voll";return;}l.Add(new[]{name,path});Save(l);}
  void Unpin(string path){var l=Favs();l.RemoveAll(x=>x[1]==path);Save(l);}
  void Pick(){var d=new Microsoft.Win32.OpenFileDialog{Filter="Programme|*.exe;*.lnk",DereferenceLinks=false};if(d.ShowDialog(this)==true)Pin(Path.GetFileNameWithoutExtension(d.FileName),d.FileName);ShowPanel();}
  void FillDock(){dock.Children.Clear();var l=Favs();foreach(var x in l.Take(6))dock.Children.Add(Tile(x[0],x[1],true));
  if(l.Count<6){var add=Button("+",79,Pick,"App hinzufügen");add.Height=70;dock.Children.Add(add);}}
  string Get(string name){string p;return apps.TryGetValue(name,out p)?p:null;}
- static void Log(Exception e){try{File.AppendAllText(Path.Combine(root,"lumi.log"),DateTime.Now+" "+e.Message+Environment.NewLine);}catch(IOException){}catch(UnauthorizedAccessException){}}
+ static void Log(Exception e){try{File.AppendAllText(Path.Combine(data,"lumi.log"),DateTime.Now+" "+e.Message+Environment.NewLine);}catch(IOException){}catch(UnauthorizedAccessException){}}
  void Phone(){
  if(busy)return;busy=true;
  System.Threading.Tasks.Task.Run(()=>{string value="Akku nicht verfügbar";
@@ -156,7 +154,7 @@ class Lumi : Window {
  catch{}Dispatcher.BeginInvoke(new Action(()=>{battery.Text=value;busy=false;}));});}
  void Launch(string path){if(path==null){hint.Text="Nicht gefunden";return;}try{var info=path.StartsWith("shell:")?new ProcessStartInfo("explorer.exe",path):new ProcessStartInfo(path);info.UseShellExecute=true;Process.Start(info);HidePanel();}catch(Exception e){Log(e);hint.Text="Start fehlgeschlagen";}}
 
- Canvas sheet=new Canvas{Width=710,Height=565};
+ Canvas sheet=new Canvas{Width=1020,Height=400};
   delegate IntPtr Handler(int code,IntPtr msg,IntPtr data);
  [DllImport("user32.dll")] static extern IntPtr SetWindowsHookEx(int type,Handler callback,IntPtr mod,uint thread);
  [DllImport("kernel32.dll")] static extern IntPtr GetModuleHandle(string name);
@@ -182,7 +180,7 @@ class Lumi : Window {
  void Toggle(){if(open)HidePanel();else ShowPanel();}
  void HidePanel(){open=false;search.Clear();brief.Visibility=Visibility.Collapsed;Keyboard.ClearFocus();sheet.Visibility=Visibility.Collapsed;island.Background=B("#F9161616");}
  void ShowPanel(){open=true;ReadVolume();Music();Phone();WindowState=WindowState.Normal;sheet.Visibility=Visibility.Visible;island.Background=B("#FF2F6FB5");Activate();search.Focus();search.SelectAll();
- var zoom=new ScaleTransform();sheet.RenderTransform=zoom;sheet.RenderTransformOrigin=new Point(.5,0);
+ var zoom=new ScaleTransform();sheet.RenderTransform=zoom;sheet.RenderTransformOrigin=new Point(.348,0);
  var ease=new CubicEase{EasingMode=EasingMode.EaseOut};
  var transition=new DoubleAnimation(.72,1,TimeSpan.FromMilliseconds(305)){EasingFunction=ease};
  zoom.BeginAnimation(ScaleTransform.ScaleXProperty,transition);zoom.BeginAnimation(ScaleTransform.ScaleYProperty,transition);
@@ -198,7 +196,8 @@ class Lumi : Window {
  long a,b,c;if(GetSystemTimes(out a,out b,out c)){double total=b-k+c-u;if(total>0&&k>0)cpu.Text=Math.Max(0,100-100*(a-i)/total).ToString("0")+" %";i=a;k=b;u=c;}
  long[] mem=new long[8];mem[0]=64;if(GlobalMemoryStatusEx(mem))ram.Text=(mem[0]>>32)+" %";}
  Lumi(){
- Title="LUMI";Topmost=true;ShowInTaskbar=true;ShowActivated=false;FontFamily=new FontFamily("Segoe UI Variable, Segoe UI");WindowStyle=WindowStyle.None;ResizeMode=ResizeMode.NoResize;var work=SystemParameters.WorkArea;double scale=Math.Min(1,Math.Min(work.Width/710,work.Height/630));Width=710*scale;Height=630*scale;Left=work.Left+(work.Width-Width)/2;Top=work.Top;
+ Restore();
+ Title="LUMI";Topmost=true;ShowInTaskbar=true;ShowActivated=false;FontFamily=new FontFamily("Segoe UI Variable, Segoe UI");WindowStyle=WindowStyle.None;ResizeMode=ResizeMode.NoResize;var work=SystemParameters.WorkArea;double scale=Math.Min(1,Math.Min(work.Width/1390,work.Height/470));Width=1390*scale;Height=470*scale;Left=work.Left+(work.Width-Width)/2;Top=work.Top;
  AllowsTransparency=true;Background=Brushes.Transparent;Content=new Viewbox{Child=scene};
 
  var list=Path.Combine(root,"apps.tsv");
@@ -214,9 +213,12 @@ class Lumi : Window {
  island.MouseLeftButtonUp+=(s,e)=>Toggle();island.MouseEnter+=(s,e)=>island.Background=B("#FF343434");island.MouseLeave+=(s,e)=>island.Background=B(open?"#FF2F6FB5":"#F9161616");
  var menu=new ContextMenu();var quit=new MenuItem{Header="LUMI beenden"};quit.Click+=(s,e)=>Close();menu.Items.Add(quit);
  var winKey=new MenuItem{Header="Windows-Taste öffnet Lumi",IsCheckable=true};menu.Items.Add(winKey);
- winKey.Checked+=(s,e)=>{callback=OnKey;hook=SetWindowsHookEx(13,callback,GetModuleHandle(null),0);};
- winKey.Unchecked+=(s,e)=>{if(hook!=IntPtr.Zero)UnhookWindowsHookEx(hook);hook=IntPtr.Zero;};island.ContextMenu=menu;
- Put(scene,island,332,0);Put(scene,sheet,0,62);
+ winKey.Checked+=(s,e)=>{prefs.WindowsKey=true;Persist();callback=OnKey;hook=SetWindowsHookEx(13,callback,GetModuleHandle(null),0);};
+ winKey.Unchecked+=(s,e)=>{prefs.WindowsKey=false;Persist();if(hook!=IntPtr.Zero)UnhookWindowsHookEx(hook);hook=IntPtr.Zero;};var autoMail=new MenuItem{Header="Gmail jede Minute abrufen",IsCheckable=true,IsChecked=prefs.AutoMail};
+ autoMail.Click+=(s,e)=>{prefs.AutoMail=autoMail.IsChecked;Persist();Poll();};menu.Items.Add(autoMail);
+ var limits=new MenuItem{Header="Codex-Limits anzeigen"};limits.Click+=(s,e)=>Dispatcher.BeginInvoke(new Action(Limits));menu.Items.Add(limits);
+ var folderItem=new MenuItem{Header="Einstellungsordner öffnen"};folderItem.Click+=(s,e)=>Launch(data);menu.Items.Add(folderItem);island.ContextMenu=menu;
+ Put(scene,island,672,0);Put(scene,sheet,340,62);
  var body=new Canvas{Background=Brushes.Transparent};
  var panel=Glass(body,650,362);panel.CornerRadius=new CornerRadius(17);panel.Background=new LinearGradientBrush(Color.FromArgb(242,49,49,49),Color.FromArgb(244,23,23,23),78);panel.BorderBrush=B("#56FFFFFF");Put(sheet,panel,30,2);
  var head=new Canvas{Width=526,Height=64,Background=Brushes.Transparent};
@@ -232,15 +234,11 @@ class Lumi : Window {
  bar.Background=Brushes.Transparent;bar.MouseLeftButtonDown+=(s,e)=>search.Focus();
  apps["YouTube"]="https://www.youtube.com";FillDock();
  Put(body,dock,19,117);
- var mail=new Canvas();brief=Glass(mail,650,157);Put(sheet,brief,30,372);brief.Visibility=Visibility.Collapsed;
+ brief=Glass(side,326,362);brief.Background=B("#FA222222");Put(sheet,brief,692,2);brief.Visibility=Visibility.Collapsed;
  var foot=new Canvas{Height=53,Width=606};Put(body,foot,21,195);
  Put(foot,new Border{Background=B("#25FFFFFF"),Height=1,Width=606},0,0);
- chip(foot,"E-Mails  ↗",0,()=>{search.Clear();brief.Visibility=brief.IsVisible?Visibility.Collapsed:Visibility.Visible;},"Zusammenfassung ein- oder ausblenden",78);
- Put(mail,T("Wichtige E-Mails",16),23,16);
- var brf=Path.Combine(root,"briefing.txt");var lines=File.Exists(brf)?File.ReadAllLines(brf):new string[0];
- var acc=Path.Combine(root,"lumi-mail.txt");var user=File.Exists(acc)?File.ReadAllText(acc).Trim():"";
- Put(mail,T(lines.Length>0?lines[0]:"Keine Daten",13,"#9FA9BC"),453,18);
- for(int j=1;j<lines.Length&&j<=3;j++){var parts=lines[j].Split('|');if(parts.Length<2)continue;var id=parts[0];var line=T(parts[1],15,"#D1D6E1");line.Cursor=Cursors.Hand;line.ToolTip="In Gmail öffnen";line.MouseLeftButtonUp+=(s,e)=>Launch("https://mail.google.com/mail/u/"+(user==""?"0/":"?authuser="+Uri.EscapeDataString(user))+"#all/"+id);Put(mail,line,23,27+j*33);}
+ chip(foot,"E-Mails  ›",0,Mail,"Posteingang öffnen",78);
+ mailText=(TextBlock)((Border)foot.Children[foot.Children.Count-1]).Child;
  var phone=new Canvas{Background=Brushes.Transparent,Cursor=Cursors.Hand,ToolTip="Smartphone-Link öffnen"};
  phone.MouseLeftButtonUp+=(s,e)=>Launch(Get("Smartphone-Link"));
  phone.Width=182;phone.Height=40;Put(foot,phone,102,9);Put(phone,T("iPhone",13),0,12);battery.FontSize=12;Put(phone,battery,49,13);
@@ -264,8 +262,8 @@ class Lumi : Window {
  PreviewKeyDown+=(s,e)=>{if(e.Key==Key.Escape){if(search.Text.Length>0)search.Clear();else if(brief.IsVisible)brief.Visibility=Visibility.Collapsed;else HidePanel();}if(e.Key==Key.Enter)Launch(first);};
  foreach(var folder in new[]{Environment.SpecialFolder.Programs,Environment.SpecialFolder.CommonPrograms})try{foreach(var file in Directory.EnumerateFiles(Environment.GetFolderPath(folder),"*.lnk",SearchOption.AllDirectories)){var name=Path.GetFileNameWithoutExtension(file);if(!Regex.IsMatch(name,"Uninstall|Deinstall",RegexOptions.IgnoreCase)&&!apps.ContainsKey(name))apps.Add(name,file);}}catch(IOException){}catch(UnauthorizedAccessException){}
  SourceInitialized+=(s,e)=>{var h=new WindowInteropHelper(this).Handle;if(!RegisterHotKey(h,1,0x4002,32))hint.Text="Kürzel belegt";else HwndSource.FromHwnd(h).AddHook(Hook);};
- cpu.Text=ram.Text="–";Tick();var timer=new DispatcherTimer{Interval=TimeSpan.FromSeconds(1)};timer.Tick+=(s,e)=>Tick();timer.Start();int counter=0;timer.Tick+=(s,e)=>{if(open&&++counter%10==0)Phone();if(open&&counter%2==0)Music();};HidePanel();Loaded+=(s,e)=>{Phone();winKey.IsChecked=true;};Closed+=(s,e)=>{if(hook!=IntPtr.Zero)UnhookWindowsHookEx(hook);};Deactivated+=(s,e)=>{if(open)HidePanel();};StateChanged+=(s,e)=>{if(WindowState==WindowState.Minimized){HidePanel();WindowState=WindowState.Normal;}};}
+ cpu.Text=ram.Text="–";Tick();var timer=new DispatcherTimer{Interval=TimeSpan.FromSeconds(1)};timer.Tick+=(s,e)=>Tick();timer.Start();int counter=0;timer.Tick+=(s,e)=>{if(open&&++counter%10==0)Phone();if(open&&counter%2==0)Music();};HidePanel();Loaded+=(s,e)=>{Phone();winKey.IsChecked=prefs.WindowsKey;Poll();var polling=new DispatcherTimer{Interval=TimeSpan.FromMinutes(1)};polling.Tick+=(a,b)=>Poll();polling.Start();};Closed+=(s,e)=>{if(hook!=IntPtr.Zero)UnhookWindowsHookEx(hook);};Deactivated+=(s,e)=>{if(open&&!dialog)HidePanel();};StateChanged+=(s,e)=>{if(WindowState==WindowState.Minimized){HidePanel();WindowState=WindowState.Normal;}};}
  IntPtr Hook(IntPtr h,int msg,IntPtr w,IntPtr l,ref bool done){if(msg==0x312){ShowPanel();done=true;}return IntPtr.Zero;}
- [STAThread] static void Main(){bool fresh;var gate=new System.Threading.Mutex(true,"LumiDesktop",out fresh);if(!fresh)return;
+ [STAThread] static void Main(string[] args){if(args.Length>0&&args[0]=="--test"){SelfTest();return;}bool fresh;var gate=new System.Threading.Mutex(true,"LumiDesktop",out fresh);if(!fresh)return;
  try{new Application().Run(new Lumi());}catch(Exception e){Log(e);MessageBox.Show("Lumi konnte nicht starten: "+e.Message);}GC.KeepAlive(gate);}
 }

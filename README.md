@@ -1,12 +1,12 @@
-# Lumi · 0.3.2 Beta
+# Lumi · 0.4.0 Beta
 
 Lumi is a compact Windows launcher that opens from the top of your screen. Press the Windows key or Ctrl + Space, type an app name and press Enter to launch the first match. Press Esc to clear the search or close the panel. The interface is currently in German.
 
-[Download Lumi for Windows x64](https://github.com/Jom0oo/Lumi/releases/tag/v0.3.2-beta) · [All releases](https://github.com/Jom0oo/Lumi/releases)
+[Download Lumi for Windows x64](https://github.com/Jom0oo/Lumi/releases/tag/v0.4.0-beta) · [All releases](https://github.com/Jom0oo/Lumi/releases)
 
-## What's new in 0.3.2
+## What's new in 0.4.0
 
-The Gmail sidebar links directly to the Google Cloud setup pages. Select your desktop client JSON or drag it onto the setup panel. Lumi opens the browser and receives the authorization code automatically. If sign-in times out, select **Mit Google anmelden** to try again without importing the file a second time.
+Switch between two Gmail inboxes without signing out. Existing sign-ins stay in place. Lumi remembers the last connected inbox you selected. Each account has its own protected credentials, message list and unread count.
 
 ## Getting started
 
@@ -18,13 +18,19 @@ The dashboard includes CPU and RAM usage, media controls and Windows volume. iPh
 
 ## Gmail
 
-Lumi supports one optional Gmail account per Windows profile. Each user supplies a Google OAuth desktop client. No shared credentials are bundled.
+Lumi supports up to two optional Gmail accounts per Windows profile. Each user supplies a Google OAuth desktop client. No shared credentials are bundled.
 
 1. Choose a project in [Google Cloud Console](https://console.cloud.google.com/) and [enable the Gmail API](https://console.cloud.google.com/apis/library/gmail.googleapis.com).
 2. Configure Google Auth Platform. Add your Google account as a test user if your external app is in testing. Add the gmail.readonly scope under Data Access.
 3. Under [Clients](https://console.cloud.google.com/auth/clients), create a Desktop app client. Download its JSON file and keep it private.
 4. Open **E-Mails** in Lumi. If you see a local summary, choose **Gmail verbinden**. Use **JSON wählen und anmelden** or drag the JSON file onto the setup panel. Sign in through your browser and approve read-only access. No code needs to be copied. The app receives the reply through a local loopback address.
 5. The sidebar shows ten messages per page with subject, sender and a short preview. Click a message to open it in Gmail. **Ältere Nachrichten** shows older messages. **Aktualisieren** returns to the latest page. The unread count covers only the latest ten messages.
+
+### Second account
+
+In the first inbox, click **+ Konto** and then **Mit Google anmelden**. Choose a different Google account and approve read-only access. Lumi reuses your desktop client configuration. If your Google project is in testing, add both addresses as test users in [Audience](https://console.cloud.google.com/auth/audience).
+
+Use **Konto 1** or **Konto 2** to switch. **Lokal trennen** removes only the selected account from this Windows profile. The second account uses gmail-2.bin and gmail-2.bin.client. Only the selected inbox refreshes automatically.
 
 Automatic refresh checks for mail about once a minute while Lumi is running. It pauses while you browse older pages. Test accounts may need to authorize again. Lumi stores the imported client separately in gmail.bin.client using Windows data protection. Keep the downloaded JSON private. Use **Client entfernen** before sign-in or **Lokal trennen** after sign-in to remove the local configuration and [Google Account connections](https://myaccount.google.com/connections) to revoke access. Lumi reads previews directly from Gmail. It does not send mail, change read status or send messages to an AI service.
 

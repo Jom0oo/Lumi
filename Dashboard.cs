@@ -57,8 +57,26 @@ partial class Lumi
         try { c.gmail.Import(sample); } catch { rejected=true; }
         if (!rejected || !protectedBytes.SequenceEqual(File.ReadAllBytes(Path.Combine(data, "gmail.bin.client")))) throw new Exception("Invalid import");
         c.Inbox();
+        c.other.UseClientFrom(c.gmail);
+        if (!c.other.HasClient || c.other.Connected) throw new Exception("Client reuse");
+        c.other.Forget();
         c.gmail.Forget();
         if (c.gmail.HasClient) throw new Exception("Client removal");
+        // Offline fixtures in the isolated test directory. No API calls.
+        File.WriteAllText(Path.Combine(data, "gmail.bin"),"first");
+        File.WriteAllText(Path.Combine(data, "gmail-2.bin"),"second");
+        c.cached = new Gmail.Page();
+        c.mailText.Text="Mail · 4";
+        c.ChangeAccount();
+        if (c.slot!=1 || c.cached!=null || c.currentList!=null || c.mailText.Text.Contains("4"))
+            throw new Exception("Account separation");
+        var restored=new Lumi();
+        if (restored.slot!=1) throw new Exception("Restore selected mailbox");
+        restored.gmail.Forget();
+        restored.ChangeAccount();
+        if(restored.slot!=0 || !restored.gmail.Connected || restored.other.Connected)
+            throw new Exception("Independent disconnect");
+        restored.gmail.Forget();
         var testList=new StackPanel();
         for(int i=0;i<20;i++)testList.Children.Add(T("Nachricht "+i,16));
         var viewer=MailViewer(testList);
@@ -78,6 +96,7 @@ partial class Lumi
     {
         public bool WindowsKey { get; set; }
         public bool AutoMail { get; set; }
+        public int MailSlot { get; set; }
         public List<string[]> Favorites { get; set; }
 
         public Preferences()
@@ -154,7 +173,49 @@ partial class Lumi
 
     Canvas side = new Canvas();
     bool dialog, loading, mailActive, latest;
-    Gmail gmail = new Gmail(Path.Combine(data, "gmail.bin"));
+    readonly Gmail[] accounts = {
+        new Gmail(Path.Combine(data, "gmail.bin")),
+        new Gmail(Path.Combine(data, "gmail-2.bin"))
+    };
+    int slot;
+    Gmail gmail { get { return accounts[slot]; } }
+    Gmail other { get { return accounts[1-slot]; } }
+    readonly bool[] fetching = new bool[2];
+
+    void RestoreAccount()
+    {
+        slot = prefs.MailSlot == 1 ? 1 : 0;
+        if (!gmail.Connected && other.Connected) slot = 1-slot;
+    }
+
+    void ChangeAccount()
+    {
+        if (loading) return;
+        slot = 1-slot;
+        cached = null;
+        currentList = null;
+        account = null;
+        status = "";
+        mailText.Text = "E-Mails  ›";
+        mailText.ToolTip = null;
+        if (gmail.Connected)
+        {
+            prefs.MailSlot = slot;
+            Persist();
+        }
+    }
+
+    void SwitchMailbox()
+    {
+        if (loading) return;
+        ChangeAccount();
+        if (!gmail.Connected && !gmail.HasClient && other.Connected)
+        {
+            try { gmail.UseClientFrom(other); }
+            catch { status = "Bitte den Desktop-Client erneut wählen."; }
+        }
+        Inbox();
+    }
     TextBlock mailText;
     Gmail.Page cached;
     string status = "";
@@ -230,7 +291,7 @@ partial class Lumi
         var path = Path.Combine(data, "briefing.txt");
         if (!File.Exists(path))
             path = Path.Combine(root, "briefing.txt");
-        if (gmail.Connected || !File.Exists(path))
+        if (gmail.Connected || other.Connected || !File.Exists(path))
         {
             Inbox();
             return;
@@ -297,7 +358,13 @@ partial class Lumi
         loading = true;
         status = "Bitte die Anmeldung im Browser bestätigen.";
         Inbox();
-        try { await gmail.Connect(); status = ""; }
+        try {
+            await gmail.Connect(other);
+            prefs.MailSlot = slot;
+            Persist();
+            status = "";
+        }
+        catch (Gmail.SameAccountException) { status = "Dieses Konto ist bereits verbunden."; }
         catch (TimeoutException) { status = "Zeit abgelaufen. Bitte erneut anmelden."; }
         catch (OperationCanceledException) { status = "Anmeldung abgebrochen."; }
         catch { status = "Anmeldung fehlgeschlagen. Client prüfen."; }
@@ -310,7 +377,7 @@ partial class Lumi
 
     void SetupGmail()
     {
-        var label = T("Google-Konto  ·  Nur Lesezugriff", 13, "#DDDDDD");
+        var label = T(other.Connected ? "Zweites Gmail-Konto  ·  Nur lesen" : "Google-Konto  ·  Nur Lesezugriff", 13, "#DDDDDD");
         Put(side, label, 18, 50);
         var text = T(loading ? "Nach der Bestätigung kannst du zu Lumi zurückkehren. Du musst keinen Code einfügen." :
             gmail.HasClient ? "Dein Google-Client ist gespeichert. Wähle dein Konto im Browser und bestätige den Zugriff." :
@@ -379,7 +446,13 @@ partial class Lumi
     {
         mailActive = true;
         latest = page == "";
-        Side("Posteingang");
+        Side(gmail.Connected ? "Postfach " + (slot+1) : "Posteingang");
+        if ((gmail.Connected || other.Connected) && !loading)
+        {
+            var switcher = Mini(other.Connected ? "⇄  Konto " + (2-slot) : "+  Konto", 106, SwitchMailbox);
+            switcher.ToolTip = other.Connected ? other.address ?? "Postfach wechseln" : "Zweites Gmail-Konto hinzufügen";
+            Put(side, switcher, 162, 8);
+        }
         currentList = MailList();
         if (!gmail.Connected)
         {
@@ -395,7 +468,7 @@ partial class Lumi
         Put(side, Mini("Aktualisieren", 124, Inbox), 12, 310);
         Put(side, Mini("Lokal trennen", 137, () =>
         {
-            if (loading)
+            if (loading || fetching[slot])
             {
                 account.Text = "Bitte warte auf den Abruf.";
                 return;
@@ -404,6 +477,7 @@ partial class Lumi
             try
             {
                 gmail.Forget();
+                if (other.Connected) ChangeAccount();
                 cached = null;
                 mailText.Text = "E-Mails  ›";
                 Inbox();
@@ -418,12 +492,15 @@ partial class Lumi
 
     async void Fetch(string page)
     {
-        if (loading || !gmail.Connected)
+        if (loading || fetching[slot] || !gmail.Connected)
             return;
-        loading = true;
+        int owner = slot;
+        var source = gmail;
+        fetching[owner] = true;
         try
         {
-            var batch = await gmail.Load(page);
+            var batch = await source.Load(page);
+            if (source != gmail) return;
             if (page == "")
             {
                 cached = batch;
@@ -440,13 +517,15 @@ partial class Lumi
         }
         catch
         {
+            if (source != gmail) return;
             if (account != null)
                 account.Text = "Abruf fehlgeschlagen · Anmeldung prüfen";
             mailText.Text = "Mail  !";
         }
         finally
         {
-            loading = false;
+            fetching[owner] = false;
+            if(source == gmail && page != "" && latest && mailActive && currentList != null) Fetch("");
         }
     }
 

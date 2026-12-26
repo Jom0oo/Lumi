@@ -88,7 +88,16 @@ class Gmail
         Store(ClientFile, new[] { client, value });
     }
 
-    public async Task Connect()
+    public void UseClientFrom(Gmail source)
+    {
+        if (Connected) throw new InvalidOperationException();
+        var bytes = File.ReadAllBytes(source.HasClient ? source.ClientFile : source.file);
+        var config = Json().Deserialize<string[]>(Encoding.UTF8.GetString(ProtectedData.Unprotect(bytes, null, DataProtectionScope.CurrentUser)));
+        Store(ClientFile, new[] {config[0], config[1]});
+    }
+
+    public sealed class SameAccountException : Exception {}
+    public async Task Connect(Gmail existing)
     {
         var config = Json().Deserialize<string[]>(Encoding.UTF8.GetString(ProtectedData.Unprotect(File.ReadAllBytes(ClientFile), null, DataProtectionScope.CurrentUser)));
         id = config[0];
@@ -102,7 +111,7 @@ class Gmail
             string state = RandomText(), verifier = RandomText(), challenge;
             using (var sha = SHA256.Create())
                 challenge = Encode(sha.ComputeHash(Encoding.ASCII.GetBytes(verifier)));
-            System.Diagnostics.Process.Start("https://accounts.google.com/o/oauth2/v2/auth?client_id=" + Q(id) + "&redirect_uri=" + Q(redirect) + "&response_type=code&access_type=offline&prompt=consent&scope=" + Q("https://www.googleapis.com/auth/gmail.readonly") + "&state=" + state + "&code_challenge=" + challenge + "&code_challenge_method=S256");
+            System.Diagnostics.Process.Start("https://accounts.google.com/o/oauth2/v2/auth?client_id=" + Q(id) + "&redirect_uri=" + Q(redirect) + "&response_type=code&access_type=offline&prompt=select_account%20consent&scope=" + Q("https://www.googleapis.com/auth/gmail.readonly") + "&state=" + state + "&code_challenge=" + challenge + "&code_challenge_method=S256");
             var accept = listener.AcceptTcpClientAsync();
             if (await Task.WhenAny(accept, Task.Delay(180000)) != accept)
                 throw new TimeoutException();
@@ -134,6 +143,16 @@ class Gmail
                 if (String.IsNullOrEmpty(refresh))
                     throw new IOException();
                 Directory.CreateDirectory(Path.GetDirectoryName(file));
+                address = (await Get<Dictionary<string, object>>("profile"))["emailAddress"].ToString();
+                if (existing != null && existing.Connected)
+                {
+                    if (String.IsNullOrEmpty(existing.address)) await existing.Profile();
+                    if (String.Equals(existing.address, address, StringComparison.OrdinalIgnoreCase))
+                    {
+                        access = refresh = address = null;
+                        throw new SameAccountException();
+                    }
+                }
                 Store(file, new[] { id, secret, refresh });
             }
         }
@@ -196,7 +215,7 @@ class Gmail
         public string nextPageToken { get; set; }
     }
 
-    public async Task<Page> Load(string page)
+    async Task Profile()
     {
         if (access == null || expires < DateTime.UtcNow)
         {
@@ -208,6 +227,11 @@ class Gmail
         }
 
         address = (await Get<Dictionary<string, object>>("profile"))["emailAddress"].ToString();
+    }
+
+    public async Task<Page> Load(string page)
+    {
+        await Profile();
         var p = await Get<Page>("messages?labelIds=INBOX&maxResults=10" + (String.IsNullOrEmpty(page) ? "" : "&pageToken=" + Q(page)));
         p.messages = await Task.WhenAll((p.messages ?? new Message[0]).Select(m => Get<Message>("messages/" + Q(m.id) + "?format=metadata&metadataHeaders=Subject&metadataHeaders=From&fields=id,labelIds,snippet,payload(headers)")));
         return p;

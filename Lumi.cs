@@ -229,7 +229,7 @@ partial class Lumi : Window {
  long a,b,c;if(GetSystemTimes(out a,out b,out c)){double total=b-k+c-u;if(total>0&&k>0)cpu.Text=Math.Max(0,100-100*(a-i)/total).ToString("0")+" %";i=a;k=b;u=c;}
  mem[0]=64;if(GlobalMemoryStatusEx(mem))ram.Text=(mem[0]>>32)+" %";}
  Lumi(){
- Restore();
+ Restore();RestoreAccount();
  Title="LUMI";Topmost=true;ShowInTaskbar=true;ShowActivated=false;FontFamily=new FontFamily("Segoe UI Variable, Segoe UI");WindowStyle=WindowStyle.None;ResizeMode=ResizeMode.NoResize;var work=SystemParameters.WorkArea;double scale=Math.Min(1,Math.Min(work.Width/1390,work.Height/470));Width=1390*scale;Height=470*scale;Left=work.Left+(work.Width-Width)/2;Top=work.Top;
  AllowsTransparency=true;Background=Brushes.Transparent;Content=new Viewbox{Child=scene};
 

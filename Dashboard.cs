@@ -44,6 +44,21 @@ partial class Lumi
         c.Mail();
         if (!c.side.Children.OfType<TextBlock>().Any(x => x.Text == "Wichtige E-Mails"))
             throw new Exception("Summary");
+        var sample = Path.Combine(data,"sample.json");
+        File.WriteAllText(sample,"{\"installed\":{\"client_id\":\"sample.apps.googleusercontent.com\",\"client_secret\":\"sample-only\"}}");
+        c.gmail.Import(sample);
+        if (!c.gmail.HasClient || c.gmail.Connected) throw new Exception("Client import");
+        var protectedBytes = File.ReadAllBytes(Path.Combine(data, "gmail.bin.client"));
+        if (System.Text.Encoding.UTF8.GetString(protectedBytes).Contains("sample-only")) throw new Exception("Plaintext");
+        var decoded = System.Security.Cryptography.ProtectedData.Unprotect(protectedBytes,null,System.Security.Cryptography.DataProtectionScope.CurrentUser);
+        if (!System.Text.Encoding.UTF8.GetString(decoded).Contains("sample-only")) throw new Exception("Client restore");
+        File.WriteAllText(sample,"{}");
+        bool rejected=false;
+        try { c.gmail.Import(sample); } catch { rejected=true; }
+        if (!rejected || !protectedBytes.SequenceEqual(File.ReadAllBytes(Path.Combine(data, "gmail.bin.client")))) throw new Exception("Invalid import");
+        c.Inbox();
+        c.gmail.Forget();
+        if (c.gmail.HasClient) throw new Exception("Client removal");
         var testList=new StackPanel();
         for(int i=0;i<20;i++)testList.Children.Add(T("Nachricht "+i,16));
         var viewer=MailViewer(testList);
@@ -245,7 +260,7 @@ partial class Lumi
             list.Children.Add(T("Übersicht nicht lesbar", 14));
         }
 
-        Put(side, Mini("Live verbinden", 140, Inbox), 150, 310);
+        Put(side, Mini("Gmail verbinden", 140, Inbox), 150, 310);
     }
 
     void Inbox()
@@ -253,40 +268,91 @@ partial class Lumi
         ShowMail("");
     }
 
+    void PickClient()
+    {
+        if (loading) return;
+        var picker = new Microsoft.Win32.OpenFileDialog {
+            Title = "Google-Desktop-Client auswählen",
+            Filter = "Google OAuth (*.json)|*.json",
+            InitialDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads")
+        };
+        dialog = true;
+        bool picked;
+        try { picked = picker.ShowDialog(this) == true; }
+        finally { dialog = false; }
+        if (picked) ImportClient(picker.FileName);
+    }
+
+    void ImportClient(string path)
+    {
+        if (loading) return;
+        try { gmail.Import(path); }
+        catch { status = "Bitte die Desktop-Client-JSON wählen."; Inbox(); return; }
+        LinkGmail();
+    }
+
     async void LinkGmail()
     {
-        if (loading)
-            return;
-        dialog = true;
-        var pick = new Microsoft.Win32.OpenFileDialog
-        {
-            Title = "Google Desktop OAuth-Client auswählen",
-            Filter = "Desktop OAuth|*.json"
-        };
-        bool ok = pick.ShowDialog(this) == true;
-        dialog = false;
-        if (!ok)
-            return;
+        if (loading) return;
         loading = true;
-        status = "Anmeldung im Browser abschließen";
+        status = "Bitte die Anmeldung im Browser bestätigen.";
         Inbox();
-        try
-        {
-            await gmail.Connect(pick.FileName);
-            status = "";
-        }
-        catch
-        {
-            status = "Anmeldung fehlgeschlagen. JSON prüfen.";
-        }
+        try { await gmail.Connect(); status = ""; }
+        catch (TimeoutException) { status = "Zeit abgelaufen. Bitte erneut anmelden."; }
+        catch (OperationCanceledException) { status = "Anmeldung abgebrochen."; }
+        catch { status = "Anmeldung fehlgeschlagen. Client prüfen."; }
         finally
         {
             loading = false;
-            if (open && mailActive)
-                Inbox();
+            if (open && mailActive) Inbox();
         }
     }
 
+    void SetupGmail()
+    {
+        var label = T("Google-Konto  ·  Nur Lesezugriff", 13, "#DDDDDD");
+        Put(side, label, 18, 50);
+        var text = T(loading ? "Nach der Bestätigung kannst du zu Lumi zurückkehren. Du musst keinen Code einfügen." :
+            gmail.HasClient ? "Dein Google-Client ist gespeichert. Wähle dein Konto im Browser und bestätige den Zugriff." :
+            "Einmalig die Gmail API aktivieren und einen Desktop-Client erstellen. Ziehe seine JSON-Datei hierher oder wähle sie aus.", 13);
+        text.Width = 263;
+        text.TextWrapping = TextWrapping.Wrap;
+        text.Margin = new Thickness(0, 0, 0, 5);
+        currentList.Children.Add(text);
+        if (!loading)
+        {
+            if (gmail.HasClient)
+            {
+                currentList.Children.Add(Mini("Mit Google anmelden", 255, LinkGmail));
+                currentList.Children.Add(Mini("Andere JSON auswählen", 255, PickClient));
+                currentList.Children.Add(Mini("Client entfernen", 255, () => {
+                    try { gmail.Forget(); status = ""; } catch { status = "Entfernen fehlgeschlagen."; }
+                    Inbox();
+                }));
+            }
+            else
+            {
+                currentList.Children.Add(Mini("1   Gmail API aktivieren  ↗", 255, () => Launch("https://console.cloud.google.com/apis/library/gmail.googleapis.com")));
+                currentList.Children.Add(Mini("2   Desktop-Client erstellen  ↗", 255, () => Launch("https://console.cloud.google.com/auth/clients")));
+                currentList.Children.Add(Mini("3   JSON wählen und anmelden", 255, PickClient));
+            }
+            currentList.Background = Brushes.Transparent;
+            currentList.AllowDrop = true;
+            currentList.DragOver += (sender, e) => {
+                e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None;
+                e.Handled = true;
+            };
+            currentList.Drop += (sender,e) => {
+                var files = e.Data.GetData(DataFormats.FileDrop) as string[];
+                if (files != null && files.Length == 1 && files[0].EndsWith(".json", StringComparison.OrdinalIgnoreCase)) ImportClient(files[0]);
+                e.Handled = true;
+            };
+        }
+        var note = T(status, 12, "#F2E0C8");
+        note.Width = 275;
+        Put(side, note, 18, 288);
+        Put(side, Mini("Einrichtung im Detail  ↗", 255, () => Launch("https://github.com/Jom0oo/Lumi#gmail")), 22, 312);
+    }
     void Populate(StackPanel list, Gmail.Page batch)
     {
         list.Children.Clear();
@@ -317,14 +383,7 @@ partial class Lumi
         currentList = MailList();
         if (!gmail.Connected)
         {
-            Put(side, T("Gmail  ·  Nur lesen", 13, "#DDDDDD"), 18, 52);
-            var intro = T("Wähle deine Google-OAuth-Datei und melde dich im Browser an. Lumi speichert den Zugang geschützt in deinem Windows-Profil.", 14);
-            intro.Width = 260;
-            intro.TextWrapping = TextWrapping.Wrap;
-            currentList.Children.Add(intro);
-            currentList.Children.Add(Mini("Einrichtung ansehen", 239, () => Launch("https://github.com/Jom0oo/Lumi#gmail")));
-            currentList.Children.Add(Mini("Gmail verbinden", 239, LinkGmail));
-            currentList.Children.Add(T(status, 12));
+            SetupGmail();
             return;
         }
 

@@ -59,16 +59,41 @@ class Gmail
 
     public void Forget()
     {
+        if (HasClient) File.Delete(ClientFile);
         if (Connected)
             File.Delete(file);
         access = refresh = secret = id = address = null;
     }
 
-    public async Task Connect(string path)
+    string ClientFile { get { return file + ".client"; } }
+    public bool HasClient { get { return File.Exists(ClientFile); } }
+
+    static void Store(string path, string[] fields)
     {
+        Directory.CreateDirectory(Path.GetDirectoryName(path));
+        var bytes = ProtectedData.Protect(Encoding.UTF8.GetBytes(Json().Serialize(fields)), null, DataProtectionScope.CurrentUser);
+        string tmp = path + ".tmp";
+        File.WriteAllBytes(tmp, bytes);
+        if (File.Exists(path)) File.Replace(tmp, path, null);
+        else File.Move(tmp, path);
+    }
+
+    public void Import(string path)
+    {
+        if (new FileInfo(path).Length > 65536) throw new InvalidDataException();
         var cfg = Json().Deserialize<Dictionary<string, Dictionary<string, object>>>(File.ReadAllText(path))["installed"];
-        id = (string)cfg["client_id"];
-        secret = (string)cfg["client_secret"];
+        string client = (string)cfg["client_id"], value = (string)cfg["client_secret"];
+        if (String.IsNullOrWhiteSpace(client) || !client.EndsWith(".apps.googleusercontent.com", StringComparison.OrdinalIgnoreCase)
+            || String.IsNullOrWhiteSpace(value)) throw new InvalidDataException();
+        Store(ClientFile, new[] { client, value });
+    }
+
+    public async Task Connect()
+    {
+        var config = Json().Deserialize<string[]>(Encoding.UTF8.GetString(ProtectedData.Unprotect(File.ReadAllBytes(ClientFile), null, DataProtectionScope.CurrentUser)));
+        id = config[0];
+        secret = config[1];
+        refresh = access = null;
         var listener = new TcpListener(IPAddress.Loopback, 0);
         listener.Start();
         try
@@ -100,6 +125,7 @@ class Gmail
                 if (!target.StartsWith("/?"))
                     throw new IOException();
                 var query = HttpUtility.ParseQueryString(target.Substring(2));
+                if (query["state"] == state && query["error"] == "access_denied") throw new OperationCanceledException();
                 if (query["state"] != state || String.IsNullOrEmpty(query["code"]))
                     throw new IOException();
                 var response = Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nConnection: close\r\n\r\nZurueck zu Lumi. Du kannst diesen Tab schliessen.");
@@ -108,7 +134,7 @@ class Gmail
                 if (String.IsNullOrEmpty(refresh))
                     throw new IOException();
                 Directory.CreateDirectory(Path.GetDirectoryName(file));
-                File.WriteAllBytes(file, ProtectedData.Protect(Encoding.UTF8.GetBytes(Json().Serialize(new[] { id, secret, refresh })), null, DataProtectionScope.CurrentUser));
+                Store(file, new[] { id, secret, refresh });
             }
         }
         finally

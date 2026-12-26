@@ -13,3 +13,4 @@ briefing.txt
 .vs/
 obj/
 bin/
+*.bin.client
